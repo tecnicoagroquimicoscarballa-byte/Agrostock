@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='120', APP_RELEASE_DATE='03/12/2026';
+const APP_RELEASE='121', APP_RELEASE_DATE='03/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -548,7 +548,16 @@ function dbGet(){return new Promise((res,rej)=>{let tr=db.transaction(STORE,'rea
 function dbPut(){model.updated=stamp();return new Promise((res,rej)=>{let tr=db.transaction(STORE,'readwrite');tr.objectStore(STORE).put(model,'main');tr.oncomplete=res;tr.onerror=()=>rej(tr.error)})}
 async function save(){try{if(!syncBusy){if(!Array.isArray(model.pendingChanges))model.pendingChanges=[];model.pendingChanges.push({id:id(),at:stamp()});if(model.pendingChanges.length>200)model.pendingChanges=model.pendingChanges.slice(-200);}await dbPut();if(!syncBusy){markSyncDirty(true);syncAutoSchedule();}}catch(e){console.error(e);alert('No se pudo guardar. Comprueba el espacio disponible y descarga una copia de seguridad.');throw e}}
 function download(text,filename,type='application/json'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
-function backup(){download(JSON.stringify(model),`AgroStock_respaldo_${today()}.json`);t('Copia de seguridad descargada')}
+let backupSequence=0;
+function backup(){
+ // Unique human-readable name for every download, including multiple backups on the same second.
+ const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const clock=String(now.getHours()).padStart(2,'0')+'-'+String(now.getMinutes()).padStart(2,'0')+'-'+String(now.getSeconds()).padStart(2,'0');
+ const millis=String(now.getMilliseconds()).padStart(3,'0');
+ const filename='AgroStock_respaldo_'+date+'_'+clock+'-'+millis+'_'+String(++backupSequence).padStart(3,'0')+'.json';
+ download(JSON.stringify(model),filename);
+ t('Copia de seguridad descargada: '+filename);
+}
 function ensure(x){if(!x||!Array.isArray(x.customers)||!Array.isArray(x.products)||!Array.isArray(x.movements)||!Array.isArray(x.documents))throw Error('Archivo de datos no válido');if(!Array.isArray(x.plans))x.plans=[];if(!Array.isArray(x.visits))x.visits=[];if(!Array.isArray(x.orders))x.orders=[];if(!Array.isArray(x.alerts))x.alerts=[];if(!Array.isArray(x.deletedRecords))x.deletedRecords=[];if(!Array.isArray(x.clientStatuses))x.clientStatuses=[];if(!Array.isArray(x.productStatuses))x.productStatuses=[];if(!Array.isArray(x.productSelections))x.productSelections=[];if(!Array.isArray(x.customerDirectory))x.customerDirectory=[];if(!Array.isArray(x.productMappings))x.productMappings=[];if(!Array.isArray(x.pendingChanges))x.pendingChanges=[];for(let p of x.products)if(!p.category)p.category='fitosanitario';}
 let showArchivedCustomers=false;
 function latestClientStatus(cid,data=model){
