@@ -1,6 +1,20 @@
 # AgroStock — despliegue Carballa para cinco técnicos
 
-**Versión de código: v118 (3 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=118
+## Paso seguro a uso real — v120 (3 de diciembre de 2026)
+
+**No se ha borrado ni migrado automáticamente ningún dato de usuario.** Las visitas registradas previamente permanecen en la base local y en el Drive privado de su técnico cuando se sincronizan.
+
+1. Abrir la versión **v120** con `?actualizar=120` en los dispositivos que ya tengan datos. En el dispositivo que contiene las visitas reales, ir a **Datos y copias → Descargar copia completa**; guardar el JSON en un lugar seguro y confirmar que existe.
+2. En **Datos y copias → Modo de trabajo real**, pulsar «Activar modo real y descargar respaldo». Esta preferencia se guarda en la base de datos del técnico y se combina por sincronización. Bloquea los reinicios masivos de pruebas y la sustitución completa de Drive desde esta versión.
+3. **No usar «Reiniciar datos de prueba», «Reiniciar productos» o «Borrar movimientos de prueba»** para limpiar una cartera que contiene visitas o movimientos reales. No podemos identificar automáticamente los datos de prueba.
+4. Si hay **visitas o pedidos de prueba**, usar «Eliminar esta visita» o «Eliminar este pedido» en el listado pertinente: se descarga copia y se crea una marca de retirada sincronizable. El registro original permanece en la base como evidencia para recuperación; deja de mostrarse en listados y exportaciones de visitas/pedidos. Los movimientos de stock no se eliminan por este método.
+5. Para corregir existencias, entrar en un cliente → **Existencias** → tocar el producto → **Revisar existencias de este producto**; indicar lo observado en almacén y confirmar. También hay accesos directos a «Registrar compra» y «Registrar aplicación». No se sobrescribe retroactivamente la operación anterior.
+6. Antes de trabajar en dos dispositivos, actualizar **ambos** a v120, usar la misma cuenta del técnico, comprobar la copia de seguridad y hacer una prueba de sincronización.
+
+**Limitaciones importantes:** el modo real es una protección en el código nuevo, no un control administrativo de servidor. Si un dispositivo sigue usando código antiguo, podría ofrecer los botones antiguos de reinicio: actualizarlo antes de seguir. Las eliminaciones individuales son retiradas lógicas, no borrado irreversible. Una limpieza selectiva compleja de movimientos históricos o lotes de prueba sigue requiriendo revisión manual y copias de seguridad.
+
+
+**Versión de código: v120 (3 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=120
 
 ## Arquitectura
 
