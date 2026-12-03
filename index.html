@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='117', APP_RELEASE_DATE='03/12/2026';
+const APP_RELEASE='118', APP_RELEASE_DATE='03/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],orders:[],alerts:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -206,7 +206,7 @@ function masterPanel(){
   <div class="field"><label for="masterFileIdInput">ID del archivo maestro en Google Drive</label><input id="masterFileIdInput" type="text" value="${esc(masterFileId)}" placeholder="ID facilitado por Carballa"></div>
   <div class="actions"><button type="button" class="btn alt" id="masterSaveId">Guardar ID maestro</button><button type="button" class="btn" id="masterConnect">Conectar base maestra Google</button><button type="button" class="btn alt" id="masterRefresh" ${!masterConnected()||!masterFileId||masterBusy?'disabled':''}>Consultar novedades</button></div>
   <details style="margin-top:12px"><summary>Administración de Carballa (solo responsable)</summary><p class="small muted">La persona responsable crea el archivo una sola vez en la cuenta de Carballa, lo comparte como «Lector» con las cinco cuentas, y entrega su ID. La autorización del archivo la gestiona Google Drive.</p><div class="actions"><button type="button" class="btn alt" id="masterCreate" ${!masterConnected()||!!masterFileId||masterBusy?'disabled':''}>Crear base maestra privada</button><button type="button" class="btn alt" id="masterUpdate" ${!masterConnected()||!masterFileId||masterBusy?'disabled':''}>Publicar cambios de catálogo/directorio</button></div></details>
-  <p class="small muted">Necesita permiso adicional «Archivos de Drive creados o abiertos con la aplicación». Los cambios se incorporan por ID y código. Los productos con movimientos existentes no se sobrescriben. El intercambio directo de fichas de agricultores es una función separada todavía pendiente.</p></div>`;
+  <p class="small muted">Necesita permiso adicional «Archivos de Drive creados o abiertos con la aplicación». Los cambios se incorporan por ID y código. Los productos con movimientos existentes no se sobrescriben. Cuando la conexión maestra está autorizada, se consultan novedades tras la sincronización con el Drive del técnico. El intercambio directo de fichas de agricultores es una función separada todavía pendiente.</p></div>`;
 }
 
 const SYNC_NAME='agrostock-sync-v1.json',SYNC_KEYS=['customers','products','movements','documents','plans','visits','orders','alerts','clientStatuses','productStatuses','productSelections','customerDirectory','productMappings'];
@@ -465,7 +465,7 @@ async function syncPreferLocalTrial(){
 async function syncNow(automatic=false){
 if(syncBusy)return;
 if(!navigator.onLine||!driveIsConnected()){syncMessage=!navigator.onLine?'No se completó: sin conexión a internet.':'No se completó: Google Drive no está conectado o ha caducado la autorización.';render();return t(syncMessage,'error');}
-let changedDeviceDuringSync=false;
+let changedDeviceDuringSync=false, syncCompleted=false;
 syncBusy=true;syncMessage='Consultando registros en Drive…';if(!automatic)render();
 try{
 const files=await driveFiles();if(files.length>1)throw Error('Existen varias copias principales; hay que revisarlas antes de continuar.');
@@ -502,9 +502,9 @@ if(changedHere){model=merged;changedDeviceDuringSync=true;await save();}
 syncMessage='Sincronización completada: '+total+' registros. '+(changedHere?'Datos añadidos al dispositivo. ':'')+(changedThere?'Drive actualizado.':'Drive ya estaba al día.');
 autoSyncLastSuccess=new Date().toLocaleString('es-ES');
 markSyncDirty(false);model.pendingChanges=[];model.appRelease=Math.max(appReleaseNumber(model.appRelease),appReleaseNumber(merged.appRelease));await dbPut();
-t('Sincronización completada');
+syncCompleted=true;t('Sincronización completada');
 }catch(e){syncMessage='No se completó: '+e.message;t(automatic?'Sincronización pendiente: '+e.message:syncMessage,'error');console.error(e)}
-finally{syncBusy=false;if(!automatic||screen==='datos'||(automatic&&changedDeviceDuringSync&&['inicio','clientes','cliente'].includes(screen)))render();if(autoSyncPending)syncAutoSchedule(4500);if(pendingAppRelease>appReleaseNumber(APP_RELEASE))maybeUpgradeAppFromSync();}
+finally{syncBusy=false;if(!automatic||screen==='datos'||(automatic&&changedDeviceDuringSync&&['inicio','clientes','cliente'].includes(screen)))render();if(autoSyncPending)syncAutoSchedule(4500);if(pendingAppRelease>appReleaseNumber(APP_RELEASE))maybeUpgradeAppFromSync();if(syncCompleted&&masterConnected()&&masterFileId)await masterRefresh(true);}
 }
 let silentReconnectAttempted=false;
 async function trySilentReconnect(){
