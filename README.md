@@ -1,54 +1,47 @@
-# AgroStock — despliegue para Agroquímicos Carballa (5 técnicos)
+# AgroStock — despliegue Carballa para cinco técnicos
 
-**Estado:** aplicación PWA instalable; pruebas funcionales anteriores con una cuenta, móvil y tablet. **No se ha validado aún un despliegue de producción con cinco técnicos.** El código público en GitHub Pages es el mismo para todos.
+**Versión de código: v118 (3 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=118
 
-## Enlace e instalación
+## Arquitectura
 
-Abrir: https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=115
+1. **Base maestra privada de Carballa** (nuevo, v117/v118): archivo `AgroStock_Carballa_Base_Maestra.json` alojado en Google Drive con las referencias del directorio y del catálogo Carballa. **No se publica en GitHub.** La cuenta administradora crea el archivo una sola vez; concede acceso de lectura a las cuentas de los cinco técnicos desde Google Drive. Cada técnico pega el ID de archivo en «Datos y copias → Base maestra privada Carballa», pulsa «Conectar base maestra Google» y «Consultar novedades». La aplicación incorpora solo las referencias nuevas o actualizaciones de directorio compatibles, y no reemplaza los productos ya existentes usados en movimientos. Con sesión de Drive autorizada, consulta novedades después de sincronizar sus propios datos.
+2. **Datos de cada técnico**: base local en IndexedDB, sincronizada con **su propia cuenta de Google Drive** en `appDataFolder`. Dispositivos del mismo técnico deben usar la misma cuenta. No conectes una misma instalación a dos cuentas de técnicos sin procedimiento de migración y copia.
+3. **Intercambio puntual entre técnicos** (v116, disponible por JSON): exportar ficha de cliente desde «Datos y copias». Cada importación añade solo IDs no vistos y detecta conflictos; antes de guardar se muestra un resumen y se descarga copia local. **Intercambio directo desde AgroStock todavía NO está implementado**.
 
-- **Android (teléfono o tablet):** abrir en Chrome → menú ⋮ → *Instalar aplicación* o *Añadir a pantalla de inicio*.
-- **iPhone o iPad:** abrir en Safari → botón Compartir → *Añadir a pantalla de inicio*.
-- **Mac:** abrir en Safari → Compartir → *Añadir al Dock* (en macOS compatible). Alternativamente, utilizar el navegador.
-- **Windows:** abrir en Chrome o Edge → menú del navegador → instalar aplicación/web app si se ofrece.
+## Primera configuración de la base maestra
 
-No hace falta instalar un APK ni publicar en una tienda para probar esta PWA.
+1. Entrar con la **cuenta de Google que será propietaria de la base de Carballa**, preferiblemente una cuenta administrada por la empresa y distinta de las cuentas personales de los técnicos.
+2. Comprobar que la instalación administradora tiene cargado el directorio Carballa y su catálogo; descargar antes copia JSON local en «Datos y copias».
+3. Ir a «Datos y copias → Base maestra privada Carballa → Conectar base maestra Google». Consentir acceso `drive.file` si Google lo solicita.
+4. Si el campo de ID está vacío, desplegar «Administración de Carballa» y pulsar «Crear base maestra privada». Se creará una sola vez. **Nunca crear una segunda base para un mismo equipo.**
+5. En el Drive de la cuenta propietaria buscar `AgroStock_Carballa_Base_Maestra.json`; abrir «Compartir» y añadir los correos de los técnicos con rol **Lector**. No usar acceso «Cualquier persona con el enlace».
+6. Entregar a los técnicos **solo el ID** del archivo. Cada técnico se conecta con la cuenta a la que se dio permiso y pulsa «Consultar novedades».
+7. Para actualizar las referencias en el futuro, la persona propietaria importa/corrige el catálogo o directorio en su copia, conecta la base maestra y usa «Publicar cambios». Se descarga una copia anterior del archivo maestro y se impide eliminar por accidente códigos de la base previa. Los otros técnicos consultan novedades (o reciben cambios tras su sincronización automática, mientras el acceso a la base maestra permanezca autorizado).
 
-## Modelo actual de usuarios (IMPORTANTE)
+**Alcance de seguridad y pruebas:** no está verificada aún en los cinco dispositivos ni en Google Cloud una autorización real al nuevo permiso `drive.file`. Los técnicos deben estar habilitados como usuarios de prueba del OAuth en Google Cloud si el proyecto sigue en modo de pruebas. Los tokens son temporales y no se guardan en la base. Si expira la sesión maestra, se requiere pulsar «Conectar base maestra Google». **No comenzar aún producción completa sin pruebas con dos cuentas separadas.**
 
-AgroStock **NO implementa hoy cinco cuentas de usuario autenticadas, un panel de administrador ni permisos individuales**. Se guarda una base local en IndexedDB de cada navegador, y su copia se sincroniza con el **Google Drive de la cuenta autorizada** mediante `drive.appdata`.
+## Instalación
 
-- **Carteras separadas:** cada técnico debe usar **su propia cuenta de Google** y sus dispositivos deben conectarse a **esa misma cuenta**. Así no se mezclan las bases remotas de cinco técnicos.
-- **Móvil + tablet del mismo técnico:** ambos con la misma cuenta de Google para sincronizar sus datos.
-- **Visión compartida del equipo:** no está implementada; usar cinco cuentas de Google diferentes NO produce una vista centralizada ni comparte automáticamente clientes entre técnicos.
-- **No cambiar de cuenta Google en una misma instalación que ya contiene datos reales**, porque el programa aún no dispone de bloqueo por identidad de usuario y podría mezclar registros locales con la nueva cuenta.
-- Si dos técnicos comparten una misma cuenta Google, **compartirán el conjunto de datos y el perfil técnico**, por lo que no equivale a cinco accesos independientes.
-- Límite actual: 100 clientes activos por base de datos. No hay un límite global de cinco técnicos aplicado por servidor.
+- Android: Chrome → menú → «Instalar aplicación» o «Añadir a pantalla de inicio».
+- iPhone/iPad: Safari → Compartir → «Añadir a pantalla de inicio».
+- Mac compatible: Safari → Compartir → «Añadir al Dock».
+- Windows: Chrome o Edge → instalar aplicación/web app si se ofrece.
 
-## Antes de registrar clientes y movimientos reales
+## Plan de validación antes de datos reales
 
-1. **Guardar copia de los datos de pruebas** desde *Datos y copias → Copia de seguridad*. Verificar el fichero JSON descargado y conservarlo fuera del móvil.
-2. **No borrar/resetear la copia de Drive** sin respaldo y revisión; no usar la acción *Usar datos de este dispositivo en Drive* como forma de incorporar técnicos.
-3. **Separar pruebas y producción:** para empezar desde una base vacía, definir primero el procedimiento de migración sin sacrificar la copia de pruebas ni las fichas del catálogo; un reinicio de pruebas puede eliminar información.
-4. **Comprobar la configuración OAuth de Google Cloud** (audiencia, publicación o usuarios de prueba) con las cinco cuentas previstas. La autorización puede caducar; la sincronización necesita internet y una autorización activa.
-5. Con **cada técnico y sus dos dispositivos**, introducir un cliente ficticio, producto, compra, aplicación, revisión, visita y pedido; comprobar en ambos equipos conteos, lotes y movimientos. Probar también el funcionamiento sin conexión y posterior sincronización.
-6. Comprobar **conflictos de edición simultánea**: algunas ediciones divergentes detienen la sincronización para proteger la información. No utilizar el botón de sustitución de Drive para resolver conflictos sin respaldos.
-7. Definir **responsable de copias**: copia JSON periódica en un lugar seguro y prueba real de restauración.
-8. Confirmar con cada técnico que su versión coincide y que se mantiene actualizada **solo hacia versiones superiores**.
+- Con la cuenta administradora, crear la base maestra a partir de datos de prueba y compartir con la cuenta de otro técnico solo como lector. Verificar que **no** puede modificar el archivo maestro, pero **sí** importar el directorio y catálogo.
+- Verificar que un técnico nuevo recibe referencias idénticas (mismos IDs), pero no movimientos ni clientes activados de otros.
+- Registrar dos movimientos diferentes sobre un agricultor de prueba en dos cuentas; intercambiar ficheros JSON y repetir importaciones. Esperar una única copia de cada movimiento y saldo resultante correcto.
+- Comprobar que si el mismo ID tiene contenidos incompatibles se detiene el intercambio sin sobrescribirlo.
+- Ensayar sin internet, reconexión, autenticación caducada y copias/recuperación.
+- Evaluar tamaño de documentos/fotos y la sincronización con Google Drive.
+- Crear cuenta propietaria de la base maestra bajo control de Agroquímicos Carballa, no del técnico 1.
 
-## Limitaciones verificadas en el código
+## Limitaciones pendientes
 
-- La aplicación es código estático; **GitHub Pages no almacena los datos de los agricultores**. No subir datos de clientes ni contraseñas a un repositorio público.
-- La sincronización actual emplea la **carpeta appDataFolder privada por cuenta Google**. No existe un servidor multiusuario ni auditoría centralizada.
-- Los permisos de Drive son temporales; después de cerrar la app puede ser necesaria una nueva autorización.
-- Las fotografías de documentos pueden incrementar mucho el tamaño de la base JSON; hay que ensayar sincronización con documentos reales antes de incorporarlos masivamente.
-- Avisos y alertas se muestran al abrir la aplicación; no son notificaciones remotas garantizadas.
-- El dictado por voz depende del dispositivo y navegador.
-- La app **no sustituye automáticamente el cuaderno reglamentario** ni acredita obligaciones legales sobre fitosanitarios.
-
-## Recomendación de despliegue
-
-**Fase 1:** un técnico piloto con datos reales limitados y copias de seguridad verificadas.
-
-**Fase 2:** los otros cuatro técnicos, después de comprobar el aislamiento de cuentas, instalación, sincronización entre sus propios dispositivos y procedimiento de recuperación.
-
-**Fase 3 (si se necesita):** autenticación de cinco usuarios y base de datos centralizada con permisos individuales y supervisión de Carballa. Esta funcionalidad requiere desarrollo adicional; no está incluida en la PWA actual.
+- No hay cinco usuarios autenticados por un backend propio ni permisos de aplicación independientes; se usan permisos Google Drive por cuenta.
+- **No está implementado el intercambio directo de fichas entre cuentas de técnicos.** El JSON es la vía de intercambio existente.
+- Actualizaciones de productos existentes con códigos o unidades diferentes **no se aplican** automáticamente para evitar alteraciones de histórico.
+- El sistema no constituye por sí solo un cuaderno reglamentario homologado ni verifica registros oficiales MAPA.
+- Los archivos JSON descargados no están cifrados; intercambiarlos solo por canales autorizados.
+- GitHub Pages contiene únicamente código estático; nunca subir datos reales ni credenciales al repositorio.
