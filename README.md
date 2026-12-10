@@ -1,5 +1,15 @@
 # AgroStock — despliegue Carballa para cinco técnicos
 
+## Cuaderno de visitas y protección de datos reales — v126 (10 de diciembre de 2026)
+
+- En **Clientes → productor → Visitas**, o **Cuaderno de visitas**, se puede abrir una visita antigua o crear una nueva. **Dentro de cada visita** se añaden notas por escrito, dictados que se guardan como texto, y fotografías comprimidas. Son **elementos separados** `visitEntries` con `visitId`, sincronizados por ID en el mismo Drive del técnico; **no** se crea una visita nueva por cada nota.
+- Los elementos nuevos de cada visita viajan también en la exportación/importación JSON de cliente a partir de v126. Los datos antiguos del campo `notes` siguen apareciendo como nota inicial, sin migrarlos ni alterarlos. Las fotos y textos nuevos son parte del JSON de copia completa; se recomienda revisar el espacio de almacenamiento.
+- En **Datos y copias → Limpiar registros de prueba**, el botón **«Marcar pruebas excepto visitas de Vázquez Feijóo y Galiñanes Varela»** preselecciona todas las operaciones de stock, pedidos y visitas excepto las de esos dos nombres. **No se modifica nada hasta que se revisen las casillas y se confirme** mediante la frase `LIMPIAR PRUEBAS`, descargando primero un respaldo.
+- Si no se encuentran **ambos** productores entre las visitas, **no se preselecciona nada**. Las visitas de esas fichas están protegidas también frente a retirada manual de visita, mientras se mantenga este ajuste.
+- La limpieza NO elimina automáticamente clientes, directorio común, catálogo, documentos, planes ni alertas. Este límite es intencional para no perder registros maestros ni información de referencia. Se pueden archivar clientes de prueba por separado después de revisar sus fichas.
+- **No se ha borrado ningún registro del móvil o Drive al publicar la versión**. Antes de trabajar en dos dispositivos actualizar ambos a v126, crear un respaldo JSON, abrir las visitas de ambos productores y verificar notas/fotos. El dictado guarda texto transcrito, no audios.
+
+
 ## Limpieza selectiva de pruebas — v122 (10 de diciembre de 2026)
 
 La app no dispone de una etiqueta histórica fiable que distinga automáticamente pruebas de trabajo real. **No se deben eliminar todos los registros por fecha ni reiniciar la cartera:** ya existen visitas reales.
@@ -30,7 +40,7 @@ Después de seleccionar, se solicita confirmación escrita **LIMPIAR PRUEBAS**, 
 **Limitaciones importantes:** el modo real es una protección en el código nuevo, no un control administrativo de servidor. Si un dispositivo sigue usando código antiguo, podría ofrecer los botones antiguos de reinicio: actualizarlo antes de seguir. Las eliminaciones individuales son retiradas lógicas, no borrado irreversible. Una limpieza selectiva compleja de movimientos históricos o lotes de prueba sigue requiriendo revisión manual y copias de seguridad.
 
 
-**Versión de código: v122 (10 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=122
+**Versión de código: v126 (10 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=126
 
 ## Arquitectura
 
