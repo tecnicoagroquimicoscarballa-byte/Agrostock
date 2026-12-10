@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='127', APP_RELEASE_DATE='10/12/2026';
+const APP_RELEASE='128', APP_RELEASE_DATE='10/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],visitEntries:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -621,13 +621,35 @@ if(!enabled&&activeMovements().some(m=>m.productId===pid)&&!confirm('Este artíc
 model.productSelections.push({id:id(),productId:pid,status:enabled?'incorporado':'referencia',at:stamp()});
 await save();render();t(enabled?'Producto incorporado al trabajo':'Producto devuelto al directorio');
 }
+function lastUsedProducts(limit=5){
+ const ids=[],seen=new Set();
+ const touch=pid=>{const p=prod(pid);if(!p||!productActivated(pid)||productHidden(pid))return;const key=stockGroupKey(p);if(!seen.has(key)){seen.add(key);ids.push(pid)}};
+ for(const m of activeMovements().slice().reverse())if(m.productId)touch(m.productId);
+ for(const status of (model.productSelections||[]).slice().reverse())if(status.status==='incorporado')touch(status.productId);
+ for(const p of model.products.slice().reverse())if(p.origin==='manual')touch(p.id);
+ return ids.slice(0,limit).map(prod).filter(Boolean);
+}
+function productQuickRow(p){
+ return `<div class="filetile" style="margin:8px 0"><div class="row between"><b>${esc(stockDisplayName(p))}</b><span class="muted small">${esc(catalogFormat(p))}</span></div>
+ <div class="small muted">${esc(p.code||p.name)} · ${esc(stockUnit(p))}</div>
+ <div class="actions"><button type="button" class="btn" data-product-client="${esc(p.id)}">Incorporar a cliente</button><button type="button" class="btn alt" data-product-edit="${esc(p.id)}">Editar ficha</button><button type="button" class="btn alt" data-product-select="${esc(p.id)}" data-enabled="0">Retirar</button></div></div>`;
+}
+let assignProductId='';
+function productAssignmentPanel(){
+ const p=prod(assignProductId);
+ if(!p||!productActivated(p.id)||productHidden(p.id))return '';
+ const customers=model.customers.filter(c=>!clientArchived(c.id));
+ return `<div class="card" id="productAssignmentPanel" style="margin-top:12px"><h3>Incorporar ${esc(stockDisplayName(p))} al stock de un cliente</h3><p class="muted small">Selecciona cliente y registra la compra o el stock observado. No se inventarán existencias sin indicar cantidad.</p>
+ ${customers.length?`<div class="field"><label>Cliente</label><select id="assignProductCustomer">${customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div><div class="actions"><button type="button" class="btn" data-assignment-kind="entrada">Registrar compra</button><button type="button" class="btn alt" data-assignment-kind="revision">Indicar existencias actuales</button></div>`:'<div class="notice">Primero incorpora un cliente desde la pestaña Clientes.</div>'}</div>`;
+}
 function myProductsPanel(){
  const active=model.products.filter(p=>productActivated(p.id)&&!productHidden(p.id));
- const groups=new Map();
- for(const p of active){const name=stockDisplayName(p),key=stockGroupKey(p);if(!groups.has(key))groups.set(key,{name,products:[]});groups.get(key).products.push(p)}
- const rows=[...groups.values()].filter(g=>norm([g.name,...g.products.map(p=>p.name+' '+p.code+' '+catalogFormat(p))].join(' ')).includes(norm(myProductFilter))).sort((a,b)=>a.name.localeCompare(b.name));
- if(!myProductFilter.trim())return `<h2>Mis productos (${groups.size} principales · ${active.length} presentaciones)</h2><div class="field"><label for="myProductSearch">Buscar entre mis productos</label><input id="myProductSearch" type="search" value="" placeholder="Escribe producto, presentación o código"></div><p class="muted small">Escribe para ver únicamente los productos que coincidan con tu búsqueda.</p>${productEditId&&productActivated(productEditId)?productEditor():''}`;
- return `<h2>2. Mis productos (${groups.size} principales · ${active.length} presentaciones)</h2><p class="muted">Productos principales con sus presentaciones. Los productos dosificables comparten existencias; semillas y artículos indivisibles conservan sus formatos.</p><div class="field"><label for="myProductSearch">Buscar producto o presentación</label><input id="myProductSearch" type="search" value="${esc(myProductFilter)}" placeholder="Ej.: Profiler"></div><div class="tablewrap"><table><thead><tr><th>Producto principal</th><th>Presentación comercial</th><th>Registro MAPA</th><th>Acciones</th></tr></thead><tbody>${rows.slice(0,50).flatMap(g=>g.products.map((p,i)=>`<tr><td>${i===0?'<b>'+esc(g.name)+'</b>':''}</td><td>${esc(catalogFormat(p))}<div class="muted small">${esc(p.code||'Sin código')} · ${esc(p.name)}</div></td><td class="small">${esc(legalStatus(p))}</td><td><div class="actions"><button class="btn alt" type="button" data-product-edit="${esc(p.id)}">Editar ficha</button><button class="btn alt" type="button" data-product-select="${esc(p.id)}" data-enabled="0">Retirar</button></div></td></tr>`)).join('')}</tbody></table></div>${rows.length>50?'<p class="muted">Mostrando los primeros 50 principales. Usa el buscador.</p>':''}${rows.length?'':'<div class="empty">Sin productos incorporados para esta búsqueda.</div>'}${productEditId&&productActivated(productEditId)?productEditor():''}`;
+ const matches=active.filter(p=>norm([p.name,p.code,stockDisplayName(p),catalogFormat(p)].join(' ')).includes(norm(myProductFilter))).sort((a,b)=>stockDisplayName(a).localeCompare(stockDisplayName(b))||a.name.localeCompare(b.name));
+ const latest=lastUsedProducts(5);
+ return `<h2>Mis productos</h2><div class="field"><label for="myProductSearch">Buscar en mis productos</label><input id="myProductSearch" type="search" value="${esc(myProductFilter)}" placeholder="Producto, presentación o código"></div>
+ ${myProductFilter.trim()?`<div class="small muted">${matches.length} coincidencia(s)</div>${matches.slice(0,40).map(productQuickRow).join('')||'<div class="empty">No se encontraron productos.</div>'}`:
+ `<h3 style="margin-top:14px">Últimos 5 productos usados</h3>${latest.length?latest.map(productQuickRow).join(''):'<p class="muted">Todavía no hay productos usados. Busca en el catálogo para incorporar los primeros.</p>'}`}
+ ${productAssignmentPanel()}${productEditId&&productActivated(productEditId)?productEditor():''}`;
 }
 function productCatalogList(){
  const hidden=productCatalogTab==='ocultos';
@@ -638,11 +660,11 @@ function productCatalogList(){
 function customerDirectoryPanel(){
 const rows=(model.customerDirectory||[]).filter(c=>norm([c.name,c.commercialName,c.code,c.municipality].join(' ')).includes(norm(customerDirectoryFilter))).sort((a,b)=>a.name.localeCompare(b.name));
 const activeCodes=new Set(model.customers.map(c=>c.ref).filter(Boolean));
-return `<h2>Buscar en el directorio Carballa</h2><p class="muted">Directorio de referencia: ${model.customerDirectory.length} fichas. No cuentan como clientes activos hasta que los incorpores.</p>
+return `<h2>Buscar en el directorio Carballa</h2><p class="muted">Directorio de referencia: ${model.customerDirectory.length} fichas.</p><label class="btn alt" style="display:inline-block;cursor:pointer;margin:8px 0">⬆ Cargar directorio Carballa <input id="directoryCustomersImport" type="file" accept=".json,application/json" hidden></label>
 <div class="field"><label for="clientDirectorySearch">Buscar agricultor por nombre, razón comercial, código o concello</label><input id="clientDirectorySearch" type="search" value="${esc(customerDirectoryFilter)}" placeholder="Ej.: José Fernández o 1002"></div>
 ${!customerDirectoryFilter.trim()&&rows.length>40?'<p class="muted small">Empieza a escribir para encontrar un cliente.</p>':
 `<p class="muted small">${rows.length} coincidencias · primeras 25</p><div class="tablewrap"><table><tbody>${rows.slice(0,25).map(c=>`<tr><td><b>${esc(c.commercialName||c.name)}</b>${c.commercialName?'<div class="muted">'+esc(c.name)+'</div>':''}<div class="muted">${esc(c.code)} · ${esc(c.municipality||'')} ${c.lastPurchase?' · Últ. venta '+esc(c.lastPurchase):''}</div></td><td><button class="btn ${activeCodes.has(c.code)?'alt':''}" type="button" data-customer-import="${esc(c.code)}" ${activeCodes.has(c.code)?'disabled':''}>${activeCodes.has(c.code)?'Ya incorporado':'+ Incorporar'}</button></td></tr>`).join('')}</tbody></table></div>`}
-${!model.customerDirectory.length?'<div class="notice">Importa primero el directorio JSON desde Datos y copias. No es necesario dar de alta los clientes uno a uno.</div>':''}`;
+${!model.customerDirectory.length?'<div class="notice">Carga primero el directorio JSON desde este apartado o crea un cliente manualmente.</div>':''}`;
 }
 async function importCustomerDirectory(file){
 if(syncBusy)throw Error('Finaliza antes la sincronización actual');
@@ -1241,7 +1263,7 @@ function movementTable(arr,withClient=false){
  }).join('')+'</tbody></table></div>';
 }
 
-function productsScreen(){return `${head('Productos','Gestiona tus productos incorporados y consulta el catálogo Carballa.')}<div class="grid"><div class="full card">${myProductsPanel()}</div><div class="full card"><h2>Catálogo de productos</h2><p class="muted">Busca en Carballa, consulta los ocultos o crea manualmente un artículo de otro proveedor.</p>${productCatalogList()}<details style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">＋ Añadir producto manualmente (fuera de Carballa)</summary><div style="margin-top:12px"><form id="createProduct" class="stack">${input('Nombre comercial *','name','text','','required maxlength="150"')}${select('Categoría *','category',[['fitosanitario','Fitosanitario'],['fertilizante','Fertilizante'],['enmienda','Enmienda'],['difusor','Difusor'],['semillas','Semillas (stock en envases)'],['material','Material y artículos por unidades'],['otro','Otro']].map(([v,l])=>`<option value="${v}">${l}</option>`).join(''))}${select('Unidad de stock *','unit',U.map(x=>`<option value="${x}">${x}</option>`).join(''))}${input('Nº registro MAPA (fitosanitarios)','registration','text','','maxlength="30"')}<button class="btn">Añadir producto manualmente</button></form></div></details><div class="notice">Los formatos comerciales distintos se mantienen como artículos separados. El stock se contabiliza en unidades reales.</div></div></div>`}
+function productsScreen(){return `${head('Productos','Gestiona tus productos incorporados y consulta el catálogo Carballa.')}<div class="grid"><div class="full card">${myProductsPanel()}</div><div class="full card"><h2>Catálogo Carballa — incorporar nuevos productos</h2><p class="muted">Busca y añade al listado «Mis productos».</p><label class="btn alt" style="display:inline-block;cursor:pointer;margin-bottom:12px">⬆ Cargar catálogo Carballa <input id="catalogImport" type="file" accept=".json,application/json" hidden></label>${productCatalogList()}<details style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">＋ Añadir producto manualmente (fuera de Carballa)</summary><div style="margin-top:12px"><form id="createProduct" class="stack">${input('Nombre comercial *','name','text','','required maxlength="150"')}${select('Categoría *','category',[['fitosanitario','Fitosanitario'],['fertilizante','Fertilizante'],['enmienda','Enmienda'],['difusor','Difusor'],['semillas','Semillas (stock en envases)'],['material','Material y artículos por unidades'],['otro','Otro']].map(([v,l])=>`<option value="${v}">${l}</option>`).join(''))}${select('Unidad de stock *','unit',U.map(x=>`<option value="${x}">${x}</option>`).join(''))}${input('Nº registro MAPA (fitosanitarios)','registration','text','','maxlength="30"')}<button class="btn">Añadir producto manualmente</button></form></div></details><div class="notice">Los formatos comerciales distintos se mantienen como artículos separados. El stock se contabiliza en unidades reales.</div></div></div>`}
 function movementScreen(){return selected&&cust(selected)?detail():customersScreen()}
 
 function multiForm(){
@@ -2223,7 +2245,14 @@ function exportExtraCSV(kind){let rows=[];if(kind==='visits'){rows=[['Fecha','Cl
 function wire(){
 document.querySelectorAll('[data-prod-tab]').forEach(b=>b.onclick=()=>{productCatalogTab=b.dataset.prodTab;productFilter='';render()});
 document.querySelectorAll('[data-product-hide]').forEach(b=>b.onclick=()=>changeProductStatus(b.dataset.productHide,b.dataset.hide==='1'));
-document.querySelectorAll('[data-product-select]').forEach(b=>b.onclick=()=>setProductSelection(b.dataset.productSelect,b.dataset.enabled==='1'));document.querySelectorAll('[data-product-edit]').forEach(b=>b.onclick=()=>{productEditId=b.dataset.productEdit;render();$('editProductMapping')?.scrollIntoView({behavior:'smooth',block:'center'})});const editProduct=$('editProductMapping');if(editProduct)editProduct.onsubmit=saveProductMapping;const cancelEdit=$('cancelProductEdit');if(cancelEdit)cancelEdit.onclick=()=>{productEditId='';render()};
+document.querySelectorAll('[data-product-select]').forEach(b=>b.onclick=()=>setProductSelection(b.dataset.productSelect,b.dataset.enabled==='1'));document.querySelectorAll('[data-product-client]').forEach(b=>b.onclick=()=>{assignProductId=b.dataset.productClient;productEditId='';render();$('productAssignmentPanel')?.scrollIntoView({behavior:'smooth',block:'center'});});
+document.querySelectorAll('[data-assignment-kind]').forEach(b=>b.onclick=()=>{
+ const cid=$('assignProductCustomer')?.value,pid=assignProductId;
+ if(!cid||!cust(cid)||!prod(pid))return t('Elige un cliente y producto válidos','error');
+ selected=cid;customerTab='stock';pendingAction={kind:b.dataset.assignmentKind,customerId:cid,productId:pid,date:today()};navigate('cliente');
+ $('activeMovementPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+});
+document.querySelectorAll('[data-product-edit]').forEach(b=>b.onclick=()=>{productEditId=b.dataset.productEdit;render();$('editProductMapping')?.scrollIntoView({behavior:'smooth',block:'center'})});const editProduct=$('editProductMapping');if(editProduct)editProduct.onsubmit=saveProductMapping;const cancelEdit=$('cancelProductEdit');if(cancelEdit)cancelEdit.onclick=()=>{productEditId='';render()};
 document.querySelectorAll('[data-customer-import]').forEach(b=>b.onclick=()=>incorporateCustomer(b.dataset.customerImport));
 const cdSearch=$('clientDirectorySearch');if(cdSearch)cdSearch.oninput=e=>{customerDirectoryFilter=e.target.value;const pos=e.target.selectionStart;render();const n=$('clientDirectorySearch');if(n){n.focus();n.setSelectionRange(pos,pos)}};
 const dirFile=$('directoryCustomersImport');if(dirFile)dirFile.onchange=async e=>{try{if(e.target.files?.[0])await importCustomerDirectory(e.target.files[0])}catch(err){t(err.message,'error');alert('No se ha importado el directorio: '+err.message)}};
