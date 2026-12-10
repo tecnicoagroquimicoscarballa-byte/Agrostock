@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='121', APP_RELEASE_DATE='03/12/2026';
+const APP_RELEASE='122', APP_RELEASE_DATE='10/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -584,7 +584,7 @@ return !!p&&(p.origin!=='catalogo_carballa'||data.movements.some(m=>m.productId=
 }
 async function setProductSelection(pid,enabled){
 const p=prod(pid);if(!p)return;
-if(!enabled&&model.movements.some(m=>m.productId===pid)&&!confirm('Este artículo tiene movimientos. Se retirará de los selectores de operaciones nuevas, pero se conservará todo su historial. ¿Continuar?'))return;
+if(!enabled&&activeMovements().some(m=>m.productId===pid)&&!confirm('Este artículo tiene movimientos. Se retirará de los selectores de operaciones nuevas, pero se conservará todo su historial. ¿Continuar?'))return;
 model.productSelections.push({id:id(),productId:pid,status:enabled?'incorporado':'referencia',at:stamp()});
 await save();render();t(enabled?'Producto incorporado al trabajo':'Producto devuelto al directorio');
 }
@@ -658,7 +658,7 @@ if(seedStock(p)&&m.kind==='entrada'&&Number.isFinite(Number(m.packCount))&&Numbe
 if(seedStock(p)&&m.kind==='entrada'&&Number.isFinite(Number(m.packCount))&&Number(m.packSize)>1&&m.qtyUnit==='ud.')return Number(m.packCount);
 return Number(m.delta)||0;
 }
-function stockBase(cid,pid){const p=prod(pid);if(!p)return 0;const key=stockGroupKey(p);return model.movements.filter(x=>x.customerId===cid&&stockGroupKey(prod(x.productId))===key).reduce((sum,x)=>sum+movementStockDelta(x,prod(x.productId)),0)}
+function stockBase(cid,pid){const p=prod(pid);if(!p)return 0;const key=stockGroupKey(p);return activeMovements().filter(x=>x.customerId===cid&&stockGroupKey(prod(x.productId))===key).reduce((sum,x)=>sum+movementStockDelta(x,prod(x.productId)),0)}
 function seedStock(p){
 if(!p)return false;
 if(p.category==='semillas'||p.stockMode==='envases')return true;
@@ -708,7 +708,7 @@ function stockGroupKey(p){
 }
 function groupProductsFor(cid){
  const grouped=new Map();
- for(const m of model.movements){if(m.customerId!==cid)continue;const p=prod(m.productId);if(!p)continue;const key=stockGroupKey(p);if(!grouped.has(key))grouped.set(key,p);}
+ for(const m of activeMovements()){if(m.customerId!==cid)continue;const p=prod(m.productId);if(!p)continue;const key=stockGroupKey(p);if(!grouped.has(key))grouped.set(key,p);}
  return [...grouped.values()].sort((a,b)=>stockProductName(a).localeCompare(stockProductName(b)));
 }
 function productOptionsForKind(kind,selectedId='',customerId=''){
@@ -796,7 +796,7 @@ document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)){close()
 }
 }
 function render(){let items=[['inicio','🏠 Inicio'],['clientes','👥 Clientes'],['productos','📦 Productos'],['datos','⚙️ Datos y copias']];$('nav').innerHTML=items.map(([s,n])=>`<button class="${screen===s||(s==='clientes'&&screen==='cliente')?'active':''}" data-nav="${s}">${n}</button>`).join('');$('app').innerHTML=({inicio:home,clientes:customersScreen,cliente:detail,productos:productsScreen,movimientos:movementScreen,comandos:commandScreen,documentos:documentsScreen,planes:plansScreen,visitas:visitsScreen,pedidos:ordersScreen,alertas:alertsScreen,datos:dataScreen})[screen]();wire();installQuickSearch();}
-function home(){const due=allAlertStates().filter(a=>a.state==='vencida');const negatives=model.customers.flatMap(c=>productsFor(c.id).filter(p=>stockBase(c.id,p.id)<-0.00001).map(p=>({c,p})));return `<div class="hero"><h1>Gestión de clientes</h1><div class="actions"><button class="btn" data-nav="clientes">Ver clientes</button><button class="btn" data-home-move="entrada">+ Compra / entrada</button><button class="btn" data-home-move="tratamiento">− Aplicación</button><button class="btn" data-nav="visitas">📝 Nueva visita</button><button class="btn" data-nav="pedidos">🛒 Nuevo pedido</button></div></div><div class="card" style="margin:14px 0"><h2>🎙️ Registrar por voz, texto o fotografía</h2><p class="muted">Habla, escribe o adjunta una fotografía. Comprueba los datos reconocidos antes de guardarlos.</p>${quickEntryUI()}</div><details class="card" style="margin:14px 0"><summary style="cursor:pointer;font-weight:700">🧰 Más herramientas</summary><div class="actions" style="margin-top:12px"><button type="button" class="btn alt" data-nav="planes">🌿 Plan de abonado</button><button type="button" class="btn alt" data-nav="documentos">📷 Documentos y albaranes</button><button type="button" class="btn alt" data-nav="alertas">⏰ Alertas</button><button type="button" class="btn alt" data-nav="comandos">🎙️ Entrada rápida completa</button></div></details><div class="grid"><div class="third stat"><div class="muted">Clientes</div><div class="n">${model.customers.filter(c=>!clientArchived(c.id)).length} / 100</div></div><div class="full card"><div class="row between"><h2>⏰ Alertas de seguimiento vencidas: ${due.length}</h2><button class="btn alt" data-nav="alertas">Ver alertas</button></div>${due.length?due.slice(0,10).map(a=>`<div class="alert" style="margin:7px 0">${esc(cName(a.customerId))} · ${esc(a.plot||'Todas las parcelas')} · ${a.elapsed} días desde la última aplicación (${a.days} días definidos por el técnico)</div>`).join(''):'<p class="muted">No hay alertas vencidas configuradas.</p>'}</div><div class="twoThird card"><h2>Movimientos recientes</h2>${movementTable(model.movements.slice().reverse().slice(0,9),true)}</div><div class="third card"><h2>Panel de control</h2><div class="stack"><span class="pill ${negatives.length?'red':''}">${negatives.length} existencias negativas</span>${negatives.slice(0,8).map(x=>`<div class="small">${esc(x.c.name)} · ${esc(x.p.name)}: ${stockView(x.c.id,x.p.id)}</div>`).join('')}<div class="notice">Los registros se almacenan únicamente en este navegador y dispositivo. Exporta copias antes de cambiar de teléfono o borrar sus datos.</div><button class="btn alt" id="backupNow">Descargar respaldo completo</button></div></div></div>`}
+function home(){const due=allAlertStates().filter(a=>a.state==='vencida');const negatives=model.customers.flatMap(c=>productsFor(c.id).filter(p=>stockBase(c.id,p.id)<-0.00001).map(p=>({c,p})));return `<div class="hero"><h1>Gestión de clientes</h1><div class="actions"><button class="btn" data-nav="clientes">Ver clientes</button><button class="btn" data-home-move="entrada">+ Compra / entrada</button><button class="btn" data-home-move="tratamiento">− Aplicación</button><button class="btn" data-nav="visitas">📝 Nueva visita</button><button class="btn" data-nav="pedidos">🛒 Nuevo pedido</button></div></div><div class="card" style="margin:14px 0"><h2>🎙️ Registrar por voz, texto o fotografía</h2><p class="muted">Habla, escribe o adjunta una fotografía. Comprueba los datos reconocidos antes de guardarlos.</p>${quickEntryUI()}</div><details class="card" style="margin:14px 0"><summary style="cursor:pointer;font-weight:700">🧰 Más herramientas</summary><div class="actions" style="margin-top:12px"><button type="button" class="btn alt" data-nav="planes">🌿 Plan de abonado</button><button type="button" class="btn alt" data-nav="documentos">📷 Documentos y albaranes</button><button type="button" class="btn alt" data-nav="alertas">⏰ Alertas</button><button type="button" class="btn alt" data-nav="comandos">🎙️ Entrada rápida completa</button></div></details><div class="grid"><div class="third stat"><div class="muted">Clientes</div><div class="n">${model.customers.filter(c=>!clientArchived(c.id)).length} / 100</div></div><div class="full card"><div class="row between"><h2>⏰ Alertas de seguimiento vencidas: ${due.length}</h2><button class="btn alt" data-nav="alertas">Ver alertas</button></div>${due.length?due.slice(0,10).map(a=>`<div class="alert" style="margin:7px 0">${esc(cName(a.customerId))} · ${esc(a.plot||'Todas las parcelas')} · ${a.elapsed} días desde la última aplicación (${a.days} días definidos por el técnico)</div>`).join(''):'<p class="muted">No hay alertas vencidas configuradas.</p>'}</div><div class="twoThird card"><h2>Movimientos recientes</h2>${movementTable(activeMovements().slice().reverse().slice(0,9),true)}</div><div class="third card"><h2>Panel de control</h2><div class="stack"><span class="pill ${negatives.length?'red':''}">${negatives.length} existencias negativas</span>${negatives.slice(0,8).map(x=>`<div class="small">${esc(x.c.name)} · ${esc(x.p.name)}: ${stockView(x.c.id,x.p.id)}</div>`).join('')}<div class="notice">Los registros se almacenan únicamente en este navegador y dispositivo. Exporta copias antes de cambiar de teléfono o borrar sus datos.</div><button class="btn alt" id="backupNow">Descargar respaldo completo</button></div></div></div>`}
 function customersScreen(){
 const active=model.customers.filter(c=>!clientArchived(c.id));
 const archived=model.customers.filter(c=>clientArchived(c.id));
@@ -816,7 +816,7 @@ ${input('Municipio (opcional)','place')}${input('Teléfono (opcional)','phone','
 function lotSummary(cid,pid){
  const p=prod(pid);if(!p)return {lots:[],unassigned:0};
  const key=stockGroupKey(p),sums=new Map();let unassigned=0;
- for(const m of model.movements){
+ for(const m of activeMovements()){
   if(m.customerId!==cid||stockGroupKey(prod(m.productId))!==key)continue;
   const d=movementStockDelta(m,prod(m.productId)),lot=String(m.lot||'').trim();
   if(m.kind==='asignacion_lote'){
@@ -845,7 +845,7 @@ function lotSummaryHTML(cid,pid){
 function availablePurchaseForPending(purchase){
  const p=prod(purchase.productId);
  if(!p||purchase.kind!=='entrada'||!purchase.lot)return 0;
- const used=model.movements.filter(m=>m.linkedPurchaseId===purchase.id).reduce((sum,m)=>sum+Math.abs(movementStockDelta(m,prod(m.productId))),0);
+ const used=activeMovements().filter(m=>m.linkedPurchaseId===purchase.id).reduce((sum,m)=>sum+Math.abs(movementStockDelta(m,prod(m.productId))),0);
  const gross=Math.max(0,movementStockDelta(purchase,p)-used);
  // The batch cannot be assigned to an old pending application if its stock was already used elsewhere.
  const balance=lotSummary(purchase.customerId,purchase.productId).lots.find(x=>x.lot===purchase.lot)?.amount||0;
@@ -854,12 +854,12 @@ function availablePurchaseForPending(purchase){
 function eligiblePurchasesForPending(pending){
  const p=prod(pending.productId);if(!p)return [];
  const key=stockGroupKey(p);
- return model.movements.filter(m=>m.kind==='entrada'&&m.customerId===pending.customerId&&!!m.lot&&stockGroupKey(prod(m.productId))===key&&availablePurchaseForPending(m)>0.000001);
+ return activeMovements().filter(m=>m.kind==='entrada'&&m.customerId===pending.customerId&&!!m.lot&&stockGroupKey(prod(m.productId))===key&&availablePurchaseForPending(m)>0.000001);
 }
 function pendingPurchaseState(){
  const remaining=new Map(),queues=new Map(),first=new Map();
- model.movements.forEach((m,i)=>{const key=m.operationId||m.id;if(!first.has(key))first.set(key,i)});
- const timeline=model.movements.map((m,i)=>({m,i})).sort((a,b)=>first.get(a.m.operationId||a.m.id)-first.get(b.m.operationId||b.m.id)||a.i-b.i);
+ activeMovements().forEach((m,i)=>{const key=m.operationId||m.id;if(!first.has(key))first.set(key,i)});
+ const timeline=activeMovements().map((m,i)=>({m,i})).sort((a,b)=>first.get(a.m.operationId||a.m.id)-first.get(b.m.operationId||b.m.id)||a.i-b.i);
  for(const {m} of timeline){
   const p=prod(m.productId);if(!p||!m.customerId)continue;
   const key=m.customerId+'::'+stockGroupKey(p);
@@ -869,7 +869,7 @@ function pendingPurchaseState(){
    const amount=-m.delta;
    remaining.set(m.id,amount);queue.push({id:m.id,amount});
   }else if(m.kind==='entrada'){
-   const linked=model.movements.filter(x=>x.linkedPurchaseId===m.id).reduce((n,x)=>n+Math.max(0,-movementStockDelta(x,prod(x.productId))),0);
+   const linked=activeMovements().filter(x=>x.linkedPurchaseId===m.id).reduce((n,x)=>n+Math.max(0,-movementStockDelta(x,prod(x.productId))),0);
    let credit=Math.max(0,movementStockDelta(m,p)-linked);
    for(const debt of queue){
     if(credit<=0.000001)break;
@@ -884,31 +884,31 @@ function pendingPurchaseState(){
 function lotUnassignedMovementBalance(m){
  if(!m||m.lot||!['entrada','tratamiento','salida'].includes(m.kind))return 0;
  const total=Math.abs(movementStockDelta(m,prod(m.productId)));
- const linked=model.movements.filter(x=>x.kind==='asignacion_lote'&&x.pendingMovementId===m.id).reduce((n,x)=>n+Math.max(0,Number(x.lotQtyBase)||0),0);
+ const linked=activeMovements().filter(x=>x.kind==='asignacion_lote'&&x.pendingMovementId===m.id).reduce((n,x)=>n+Math.max(0,Number(x.lotQtyBase)||0),0);
  return Math.max(0,total-linked);
 }
 function optionalLotTargets(cid,pid){
  const p=prod(pid);if(!p)return [];
  const key=stockGroupKey(p);
- return model.movements.filter(m=>m.customerId===cid&&stockGroupKey(prod(m.productId))===key&&['tratamiento','salida'].includes(m.kind)&&!m.lot&&m.delta<0)
+ return activeMovements().filter(m=>m.customerId===cid&&stockGroupKey(prod(m.productId))===key&&['tratamiento','salida'].includes(m.kind)&&!m.lot&&m.delta<0)
   .map(m=>({m,free:lotUnassignedMovementBalance(m)})).filter(x=>x.free>0.000001);
 }
 function purchaseLotTargets(cid,pid){
  const p=prod(pid);if(!p)return [];
  const key=stockGroupKey(p);
- return model.movements.filter(m=>m.customerId===cid&&stockGroupKey(prod(m.productId))===key&&m.kind==='entrada'&&!m.lot&&movementStockDelta(m,prod(m.productId))>0)
+ return activeMovements().filter(m=>m.customerId===cid&&stockGroupKey(prod(m.productId))===key&&m.kind==='entrada'&&!m.lot&&movementStockDelta(m,prod(m.productId))>0)
   .map(m=>({m,free:lotUnassignedMovementBalance(m)})).filter(x=>x.free>0.000001);
 }
 
 function revisionLotTargets(cid,pid){
  const p=prod(pid);if(!p)return [];
  const group=stockGroupKey(p);
- return model.movements.filter(m=>m.customerId===cid&&!m.lot&&m.kind==='revision'&&stockGroupKey(prod(m.productId))===group&&Math.abs(movementStockDelta(m,prod(m.productId)))>0.000001)
-  .map(m=>({m,free:Math.max(0,Math.abs(movementStockDelta(m,prod(m.productId)))-model.movements.filter(x=>x.kind==='asignacion_lote'&&x.pendingMovementId===m.id).reduce((n,x)=>n+(Number(x.lotQtyBase)||0),0))}))
+ return activeMovements().filter(m=>m.customerId===cid&&!m.lot&&m.kind==='revision'&&stockGroupKey(prod(m.productId))===group&&Math.abs(movementStockDelta(m,prod(m.productId)))>0.000001)
+  .map(m=>({m,free:Math.max(0,Math.abs(movementStockDelta(m,prod(m.productId)))-activeMovements().filter(x=>x.kind==='asignacion_lote'&&x.pendingMovementId===m.id).reduce((n,x)=>n+(Number(x.lotQtyBase)||0),0))}))
   .filter(x=>x.free>0.000001);
 }
 function revisionLotAssignmentPanel(cid){
- const groups=new Set(model.movements.filter(m=>m.customerId===cid&&m.kind==='revision'&&!m.lot&&Math.abs(m.delta)>0.000001).map(m=>stockGroupKey(prod(m.productId))));
+ const groups=new Set(activeMovements().filter(m=>m.customerId===cid&&m.kind==='revision'&&!m.lot&&Math.abs(m.delta)>0.000001).map(m=>stockGroupKey(prod(m.productId))));
  const items=[];
  for(const key of groups){
   const p=model.products.find(x=>stockGroupKey(x)===key);if(!p)continue;
@@ -942,10 +942,10 @@ async function saveRevisionLotAssignment(e){
 function optionalLotPurchases(cid,pid,chosenIds=null){
  const p=prod(pid);if(!p)return [];
  const key=stockGroupKey(p);
- return model.movements.filter(m=>m.customerId===cid&&m.kind==='entrada'&&m.lot&&stockGroupKey(prod(m.productId))===key&&(!chosenIds||chosenIds.includes(m.id))&&lotSummary(cid,pid).lots.some(x=>x.lot===m.lot&&x.amount>0.000001));
+ return activeMovements().filter(m=>m.customerId===cid&&m.kind==='entrada'&&m.lot&&stockGroupKey(prod(m.productId))===key&&(!chosenIds||chosenIds.includes(m.id))&&lotSummary(cid,pid).lots.some(x=>x.lot===m.lot&&x.amount>0.000001));
 }
 function lotAssignmentPanel(cid,onlyPurchaseIds=null){
- const keys=new Set(model.movements.filter(m=>m.customerId===cid&&['tratamiento','salida'].includes(m.kind)&&!m.lot&&m.delta<0).map(m=>stockGroupKey(prod(m.productId))));
+ const keys=new Set(activeMovements().filter(m=>m.customerId===cid&&['tratamiento','salida'].includes(m.kind)&&!m.lot&&m.delta<0).map(m=>stockGroupKey(prod(m.productId))));
  const rows=[];
  for(const key of keys){
   const p=model.products.find(x=>stockGroupKey(x)===key);if(!p)continue;
@@ -957,7 +957,7 @@ function lotAssignmentPanel(cid,onlyPurchaseIds=null){
  return rows.join('');
 }
 function purchaseLotAssignmentPanel(cid){
- const keys=new Set(model.movements.filter(m=>m.customerId===cid&&m.kind==='entrada'&&!m.lot).map(m=>stockGroupKey(prod(m.productId))));
+ const keys=new Set(activeMovements().filter(m=>m.customerId===cid&&m.kind==='entrada'&&!m.lot).map(m=>stockGroupKey(prod(m.productId))));
  const rows=[];
  for(const key of keys){
   const p=model.products.find(x=>stockGroupKey(x)===key);if(!p)continue;
@@ -1006,9 +1006,9 @@ function askRecentPurchaseLotAssignment(cid,purchaseIds){
 
 function pendingRegularizationPanel(cid){
  const balances=pendingPurchaseState();
- const pending=model.movements.filter(m=>m.customerId===cid&&m.pendingPurchase&&m.delta<0&&(balances.get(m.id)||0)>0.000001);
+ const pending=activeMovements().filter(m=>m.customerId===cid&&m.pendingPurchase&&m.delta<0&&(balances.get(m.id)||0)>0.000001);
  const lots=lotAssignmentPanel(cid),purchaseLots=purchaseLotAssignmentPanel(cid),revisions=revisionLotAssignmentPanel(cid);
- const unassigned=model.movements.filter(m=>m.customerId===cid&&!m.lot&&['entrada','tratamiento','salida'].includes(m.kind)).length;
+ const unassigned=activeMovements().filter(m=>m.customerId===cid&&!m.lot&&['entrada','tratamiento','salida'].includes(m.kind)).length;
  const note=unassigned?'<p class="muted small" style="margin:9px 0">ⓘ Hay movimientos sin lote indicado; asignarlos es opcional.</p>':'';
  return (pending.length?'<div class="notice" style="margin:10px 0"><b>Compras todavía pendientes de cubrir</b>'+pending.map(m=>'<p class="small">'+esc(stockDisplayName(prod(m.productId)))+' · '+esc(fmt(fromStockBase(balances.get(m.id),prod(m.productId)))+' '+stockUnit(prod(m.productId)))+'</p>').join('')+'</div>':'')
  +(lots?'<details class="card" style="margin:12px 0"><summary style="cursor:pointer"><b>Asignar lotes a consumos anteriores (opcional)</b></summary><p class="muted small">Elige la compra y el consumo. Esta operación solo distribuye cantidades entre lotes; no vuelve a descontar el producto.</p>'+lots+'</details>':'')
@@ -1017,7 +1017,7 @@ function pendingRegularizationPanel(cid){
 }
 
 function regularizationRowInfo(form){
- const m=model.movements.find(x=>x.id===form.dataset.pendingId);
+ const m=activeMovements().find(x=>x.id===form.dataset.pendingId);
  if(!m)return null;
  const p=prod(m.productId),options=eligiblePurchasesForPending(m);
  return {m,p,options,needed:Math.abs(m.delta)};
@@ -1109,8 +1109,8 @@ function autoLot(cid,pid,delta){
 function unassignedLotTargets(cid,pid){
  const p=prod(pid);if(!p)return [];
  const group=stockGroupKey(p);
- return model.movements.filter(m=>m.customerId===cid&&!m.lot&&['entrada','tratamiento','salida','revision'].includes(m.kind)&&stockGroupKey(prod(m.productId))===group)
-  .map(m=>({m,free:lotUnassignedMovementBalance(m)|| (m.kind==='revision'?Math.max(0,Math.abs(movementStockDelta(m,prod(m.productId)))-model.movements.filter(x=>x.kind==='asignacion_lote'&&x.pendingMovementId===m.id).reduce((n,x)=>n+(Number(x.lotQtyBase)||0),0)):0)}))
+ return activeMovements().filter(m=>m.customerId===cid&&!m.lot&&['entrada','tratamiento','salida','revision'].includes(m.kind)&&stockGroupKey(prod(m.productId))===group)
+  .map(m=>({m,free:lotUnassignedMovementBalance(m)|| (m.kind==='revision'?Math.max(0,Math.abs(movementStockDelta(m,prod(m.productId)))-activeMovements().filter(x=>x.kind==='asignacion_lote'&&x.pendingMovementId===m.id).reduce((n,x)=>n+(Number(x.lotQtyBase)||0),0)):0)}))
   .filter(x=>x.free>0.000001).reverse();
 }
 function lotManagementForProduct(cid,pid){
@@ -1150,12 +1150,12 @@ async function saveUnifiedLotAssignment(e){
 function stockProductHistory(cid,pid){
  const product=prod(pid);if(!product)return '';
  const key=stockGroupKey(product);
- const rows=model.movements.filter(m=>m.customerId===cid&&stockGroupKey(prod(m.productId))===key).slice().reverse();
+ const rows=activeMovements().filter(m=>m.customerId===cid&&stockGroupKey(prod(m.productId))===key).slice().reverse();
  return `<div class="card" id="stockProductHistory" style="margin-top:14px"><div class="row between"><div><h3>Movimientos de ${esc(stockDisplayName(product))}</h3><p class="muted small">${rows.length} movimientos · Existencias actuales: <b>${esc(stockView(cid,pid))}</b></p></div><button class="btn alt" type="button" id="closeStockHistory">Cerrar</button></div>${clientArchived(cid)?'':`<div class="actions" style="margin:10px 0"><button type="button" class="btn alt" data-stock-direct="revision" data-stock-product="${esc(pid)}">Revisar existencias de este producto</button><button type="button" class="btn alt" data-stock-direct="entrada" data-stock-product="${esc(pid)}">Registrar compra</button><button type="button" class="btn alt" data-stock-direct="tratamiento" data-stock-product="${esc(pid)}">Registrar aplicación</button></div>`}${lotSummaryHTML(cid,pid)}${lotManagementForProduct(cid,pid)}${movementTable(rows)}</div>`;
 }
 function detail(){let c=cust(selected);if(!c)return `<div class="alert">Cliente no encontrado.</div>`;let tabs=[['stock','Existencias'],['historial','Historial'],['tratamientos','Aplicaciones'],['planes','Plan abonado'],['documentos','Documentos'],['visitas','Visitas'],['pedidos','Pedidos'],['alertas','Alertas']];let content='';if(customerTab==='stock'){let p=productsFor(c.id);content=p.length?`<p class="muted small">Pulsa un producto para consultar solo sus compras, aplicaciones y revisiones.</p><div class="tablewrap"><table><thead><tr><th>Producto</th><th>Unidad</th><th>Existencias</th><th>Estado</th></tr></thead><tbody>${p.map(x=>{let amount=stockBase(c.id,x.id);return `<tr><td><button type="button" class="btn alt" data-stock-history="${esc(x.id)}" style="text-align:left;padding:7px 10px">${esc(stockDisplayName(x))} ▸</button><div class="muted small">${esc(catLabel(x.category))}</div></td><td>${esc(stockUnit(x))}</td><td><b>${stockView(c.id,x.id)}</b></td><td><span class="pill ${amount<0?'red':amount===0?'warn':''}">${amount<0?'Negativo · compra pendiente':amount===0?'Agotado':'Disponible'}</span></td></tr>`}).join('')}</tbody></table></div>${stockHistoryProductId&&p.some(x=>x.id===stockHistoryProductId)?stockProductHistory(c.id,stockHistoryProductId):''}`:'<div class="empty">Sin existencias registradas todavía.</div>'}
-else if(customerTab==='historial')content=movementTable(model.movements.filter(x=>x.customerId===c.id).slice().reverse());
-else if(customerTab==='tratamientos')content=movementTable(model.movements.filter(x=>x.customerId===c.id&&x.kind==='tratamiento').slice().reverse());
+else if(customerTab==='historial')content=movementTable(activeMovements().filter(x=>x.customerId===c.id).slice().reverse());
+else if(customerTab==='tratamientos')content=movementTable(activeMovements().filter(x=>x.customerId===c.id&&x.kind==='tratamiento').slice().reverse());
 else if(customerTab==='planes')content=clientPlansPanel(c.id);
     else if(customerTab==='visitas')content=visitsList(c.id);
     else if(customerTab==='pedidos')content=ordersList(c.id);
@@ -1172,7 +1172,7 @@ function movementTable(arr,withClient=false){
   if(!grouped.has(key))grouped.set(key,[]);
   grouped.get(key).push(m);
  }
- const position=new Map(model.movements.map((m,i)=>[m.id,i]));
+ const position=new Map(activeMovements().map((m,i)=>[m.id,i]));
  const rows=[...grouped.values()].sort((a,b)=>Math.min(...b.map(x=>position.get(x.id)??0))-Math.min(...a.map(x=>position.get(x.id)??0)));
  return '<div class="tablewrap"><table><thead><tr><th>Fecha</th>'+(withClient?'<th>Cliente</th>':'')+'<th>Operación</th><th>Producto</th><th>Cantidad</th><th>Lote</th><th>Notas</th></tr></thead><tbody>'+rows.map(group=>{
   const m=group[0],p=prod(m.productId),out=['tratamiento','salida'].includes(m.kind);
@@ -1192,7 +1192,7 @@ function movementTable(arr,withClient=false){
    detail='<div class="muted small">Al aplicar: '+esc(fmt(fromStockBase(originallyCovered,p))+' '+stockUnit(p))+' con existencias · '+esc(fmt(fromStockBase(oldDeficit,p))+' '+stockUnit(p))+' por confirmar compra</div>';
    detail+=still>0.000001?'<div class="pill red" style="display:inline-block;margin-top:4px">Pendiente compra: '+esc(fmt(fromStockBase(still,p))+' '+stockUnit(p))+'</div>':'<div class="muted small">Déficit cubierto por compras posteriores</div>';
   }
-  const linkedLotNotes=model.movements.filter(x=>x.kind==='asignacion_lote'&&group.some(m=>m.id===x.pendingMovementId));
+  const linkedLotNotes=activeMovements().filter(x=>x.kind==='asignacion_lote'&&group.some(m=>m.id===x.pendingMovementId));
   if(linkedLotNotes.length)detail+='<div class="muted small">Lotes asignados posteriormente: '+esc(linkedLotNotes.map(x=>x.lot+' ('+fmt(fromStockBase(x.lotQtyBase,p))+' '+stockUnit(p)+')').join(' · '))+'</div>';
   if(group.length>1)detail+='<details style="margin-top:5px"><summary class="muted small" style="cursor:pointer">Ver desglose ('+group.length+' líneas)</summary>'+group.map(x=>'<div class="muted small">'+esc(fmt(fromStockBase(Math.abs(movementStockDelta(x,prod(x.productId))),p))+' '+stockUnit(p)+' · '+(x.lot?'Lote '+x.lot:'Sin lote'))+'</div>').join('')+'</details>';
   return '<tr><td>'+esc(m.date)+'</td>'+(withClient?'<td>'+esc(cName(m.customerId))+'</td>':'')
@@ -1517,7 +1517,7 @@ if(form)quickDraft=null;
 }
 function documentTile(d){return `<div class="filetile" style="margin:8px 0"><div class="row between"><b>${esc(d.name||'Documento')}</b><span class="muted">${esc(d.date||'')}</span></div><div class="muted">${esc(cName(d.customerId))}</div>${d.img?`<img class="docimg" src="${d.img}" alt="Fotografía de albarán" loading="lazy">`:''}<div class="small">${esc(d.notes||'')}</div><div class="actions"><button class="btn alt" data-viewdoc="${d.id}">Ver documento</button></div></div>`}
 function documentsScreen(){return `${head('Albaranes y facturas','Archiva fotografías y registra sus productos mediante un movimiento de entrada.')}<div class="grid"><div class="half card"><h2>Añadir fotografía</h2><form id="addDocument" class="stack">${select('Cliente *','customer',customerOptions(selected))}${input('Fecha','date','date',today(),'required')}${input('Nº de albarán / factura','name','text','','placeholder="Ej. ALB-2026-031"')}${input('Fotografía *','image','file','','accept="image/*" capture="environment" required')}<div class="field"><label>Observaciones / texto leído manualmente</label><textarea name="notes" placeholder="Puedes copiar aquí lo que aparece en el documento... "></textarea></div><button class="btn">Guardar fotografía</button></form><div class="alert" style="margin-top:12px"><b>Importante:</b> esta primera versión guarda la fotografía localmente, pero aún no extrae automáticamente sus líneas. Después de archivarla, registra la compra desde «Movimientos». No se añadirá stock sin tu confirmación.</div></div><div class="half card"><h2>Documentos archivados (${model.documents.length})</h2>${model.documents.slice().reverse().slice(0,15).map(documentTile).join('')||'<div class="empty">Sin documentos archivados.</div>'}</div></div>`}
-function dataScreen(){return `${head('Datos, copias y compartición','Tu información permanece en este dispositivo hasta que la exportes.')}<div class="grid"><div class="full card"><h2>🛡️ Modo de trabajo real</h2><p>${model.productionMode?'Modo real ACTIVADO. Los reinicios masivos de pruebas están bloqueados.':'Hay visitas o movimientos que pueden ser reales. Antes de borrar pruebas, activa el modo real para proteger los registros existentes.'}</p>${model.productionMode?'':'<button type="button" class="btn" id="enableProductionMode">Activar modo real y descargar respaldo</button>'}<p class="small muted">No se borrará ningún registro automáticamente. Retira solo las visitas o pedidos de prueba identificados individualmente. Para compras y aplicaciones, utiliza revisiones de existencias y no elimines movimientos que afecten a los lotes sin comprobarlos.</p></div><div class="full card"><h2>ℹ️ Versión de AgroStock</h2><p><strong>Versión instalada: ${esc(APP_RELEASE)}</strong> · Publicada el ${esc(APP_RELEASE_DATE)}</p><p class="muted">Esta versión corresponde al código de esta pantalla. La sincronización automática de los datos continúa funcionando por separado. Para cambiar de versión, pulsa «Actualizar versión»; la aplicación no recuperará silenciosamente una versión anterior.</p><button type="button" class="btn alt" id="reloadVersion">🔄 Actualizar versión</button></div>${driveStatusHTML()}${syncPanel()}${masterPanel()}<div class="full card"><h2>👥 Directorio de clientes Carballa</h2><p>Importa el archivo JSON de clientes. No se darán de alta como activos hasta pulsar Incorporar en la pantalla Clientes. No se importan NIF ni condiciones económicas.</p><label class="btn alt" style="display:inline-block;cursor:pointer">⬆ Importar directorio de clientes <input id="directoryCustomersImport" type="file" accept=".json,application/json" hidden></label><p class="muted small">${model.customerDirectory.length} clientes en directorio.</p></div><div class="full card"><h2>📦 Catálogo Carballa</h2><div class="notice"><strong>Referencias comerciales importadas: ${model.products.filter(p=>p.origin==='catalogo_carballa').length}</strong> referencias únicas (el archivo de origen contiene 1.736 líneas, con 2 altas duplicadas).<br><span class="small">Productos totales en este dispositivo (incluidos manuales): ${model.products.length}. Incorporados al trabajo: ${model.products.filter(p=>productActivated(p.id)&&!productHidden(p.id)).length}.</span></div><p>Importa el catálogo de Carballa como directorio de referencia. Solo pasarán a los selectores los artículos incorporados individualmente.</p><label class="btn alt" style="display:inline-block;cursor:pointer">⬆ Importar catálogo de productos <input id="catalogImport" type="file" accept=".json,application/json" hidden></label><div style="margin-top:12px"><label class="btn" style="display:inline-block;cursor:pointer">♻ Actualizar catálogo revisado (sin borrar) <input id="catalogReviewImport" type="file" accept=".json,application/json" hidden></label></div><p class="muted small">Actualiza por código Carballa el producto principal y su formato. No modifica las referencias originales ni elimina clientes o movimientos. Antes de aplicar se mostrará un resumen y se descargará copia de seguridad.</p><p class="small muted">Los números de registro provienen del Excel de Carballa: todavía no equivalen a una comprobación oficial MAPA. Las referencias con el mismo nombre comercial y formato se consideran posibles duplicados; no se incorporan dos veces. Los productos sin categoría se marcan como «Otros» pendientes de revisión. Tras importarlo, deja que Drive sincronice antes de abrir la tablet.</p></div><div class="half card"><h2>Configuración</h2><form id="techForm" class="stack">${input('Nombre del técnico / perfil','tech','text',model.tech,'required')}<button class="btn">Guardar nombre</button></form><p class="notice">Este archivo HTML no autentica usuarios: cada dispositivo o perfil de navegador tiene sus propios datos. Cada instalación corresponde a un técnico (5 técnicos previstos). No abras dos carteras distintas en el mismo perfil de navegador.</p></div><div class="half card"><h2>Copias de seguridad</h2><div class="stack"><button class="btn" id="backupNow">⬇ Descargar copia completa (JSON)</button><label class="btn alt" style="text-align:center;cursor:pointer">⬆ Restaurar copia completa <input id="restoreFile" type="file" accept=".json,application/json" hidden></label><div class="muted">Restaurar sustituye todos los datos actuales: se pedirá confirmación.</div></div></div><div class="half card"><h2>Compartir un cliente</h2>${select('Cliente','shareCustomer',customerOptions())}<div class="actions"><button class="btn" id="exportClient">Exportar ficha del cliente</button></div><label class="btn alt" style="display:block;text-align:center;margin-top:10px;cursor:pointer">Importar cliente compartido <input id="importClient" type="file" accept=".json,application/json" hidden></label><div class="notice" style="margin-top:10px">La importación compara identificadores y suma únicamente registros nuevos: movimientos, visitas, pedidos, documentos y planes. Si un mismo registro tiene versiones incompatibles, detiene el intercambio sin sobrescribir datos. Muestra un resumen y realiza copia local antes de incorporar cambios. El intercambio por archivo no es sincronización en tiempo real.</div></div><div class="half card"><h2>Informes para Excel</h2><div class="stack"><button class="btn alt" id="csvStock">Descargar existencias (.csv)</button><button class="btn alt" id="csvHistory">Descargar historial (.csv)</button><button class="btn alt" id="csvPlans">Descargar avance de planes (.csv)</button><button class="btn alt" id="csvVisits">Descargar visitas (.csv)</button><button class="btn alt" id="csvOrders">Descargar pedidos (.csv)</button><button class="btn alt" id="csvAlerts">Descargar alertas (.csv)</button><p class="muted">Los archivos CSV se abren en Excel. Para el archivo completo con imágenes utiliza la copia JSON.</p></div></div><div class="full card"><h2>🆕 Empezar con el nuevo catálogo</h2><p>Reinicia únicamente <b>productos, movimientos y planes de prueba</b>. <b>Conserva el directorio de clientes Carballa y los agricultores incorporados</b>, además de las visitas, documentos, pedidos y alertas. Se guardará copia antes del cambio.</p><button class="btn" id="resetProductsOnly" ${model.productionMode?'disabled':''} ${!driveIsConnected()||syncBusy?'disabled':''}>Reiniciar productos sin borrar clientes</button><p class="small muted">Requiere Google Drive conectado y confirmación escrita. No desinstales la aplicación.</p></div><div class="full card"><h2>🧽 Borrar solo movimientos de prueba</h2><p class="muted">Elimina compras, aplicaciones, revisiones de existencias y otras salidas, pero conserva clientes activos, directorio de clientes, catálogo Carballa, productos incorporados, planes, visitas y pedidos. Deja todas las existencias a cero y mantiene sus fichas.</p><button class="btn alt" id="clearTestMovements" ${model.productionMode?'disabled':''} ${!driveIsConnected()?'disabled':''}>Borrar movimientos de prueba (con copia)</button><p class="small muted">Requiere Drive conectado y confirmación escrita. Después, sincroniza manualmente la tablet para evitar que recupere los movimientos anteriores.</p></div><div class="full card"><h2>🧹 Reiniciar datos de prueba</h2><p class="muted">Prepara un catálogo nuevo. Elimina clientes, productos, movimientos y también sus planes, fotografías, visitas, pedidos y alertas para mantener consistencia. La tablet aplicará el reinicio al sincronizar.</p><button class="btn alt" id="resetTests" ${model.productionMode?'disabled':''} ${!driveIsConnected()?'disabled':''}>Reiniciar datos de prueba con copia</button><p class="small muted">Requiere Drive conectado y una confirmación escrita. No usar con datos reales.</p></div><div class="full card"><h2>Protección de los datos</h2><p class="muted">El dispositivo debe tener bloqueo de pantalla, copias frecuentes y almacenamiento suficiente. Los ficheros exportados no están cifrados; compártelos solo con los técnicos autorizados. La aplicación no sincroniza ni verifica autorizaciones o registros oficiales de fitosanitarios.</p></div></div>`}
+function dataScreen(){return `${head('Datos, copias y compartición','Tu información permanece en este dispositivo hasta que la exportes.')}<div class="grid">${trialCleanPanel()}<div class="full card"><h2>🛡️ Modo de trabajo real</h2><p>${model.productionMode?'Modo real ACTIVADO. Los reinicios masivos de pruebas están bloqueados.':'Hay visitas o movimientos que pueden ser reales. Antes de borrar pruebas, activa el modo real para proteger los registros existentes.'}</p>${model.productionMode?'':'<button type="button" class="btn" id="enableProductionMode">Activar modo real y descargar respaldo</button>'}<p class="small muted">No se borrará ningún registro automáticamente. Retira solo las visitas o pedidos de prueba identificados individualmente. Para compras y aplicaciones, utiliza revisiones de existencias y no elimines movimientos que afecten a los lotes sin comprobarlos.</p></div><div class="full card"><h2>ℹ️ Versión de AgroStock</h2><p><strong>Versión instalada: ${esc(APP_RELEASE)}</strong> · Publicada el ${esc(APP_RELEASE_DATE)}</p><p class="muted">Esta versión corresponde al código de esta pantalla. La sincronización automática de los datos continúa funcionando por separado. Para cambiar de versión, pulsa «Actualizar versión»; la aplicación no recuperará silenciosamente una versión anterior.</p><button type="button" class="btn alt" id="reloadVersion">🔄 Actualizar versión</button></div>${driveStatusHTML()}${syncPanel()}${masterPanel()}<div class="full card"><h2>👥 Directorio de clientes Carballa</h2><p>Importa el archivo JSON de clientes. No se darán de alta como activos hasta pulsar Incorporar en la pantalla Clientes. No se importan NIF ni condiciones económicas.</p><label class="btn alt" style="display:inline-block;cursor:pointer">⬆ Importar directorio de clientes <input id="directoryCustomersImport" type="file" accept=".json,application/json" hidden></label><p class="muted small">${model.customerDirectory.length} clientes en directorio.</p></div><div class="full card"><h2>📦 Catálogo Carballa</h2><div class="notice"><strong>Referencias comerciales importadas: ${model.products.filter(p=>p.origin==='catalogo_carballa').length}</strong> referencias únicas (el archivo de origen contiene 1.736 líneas, con 2 altas duplicadas).<br><span class="small">Productos totales en este dispositivo (incluidos manuales): ${model.products.length}. Incorporados al trabajo: ${model.products.filter(p=>productActivated(p.id)&&!productHidden(p.id)).length}.</span></div><p>Importa el catálogo de Carballa como directorio de referencia. Solo pasarán a los selectores los artículos incorporados individualmente.</p><label class="btn alt" style="display:inline-block;cursor:pointer">⬆ Importar catálogo de productos <input id="catalogImport" type="file" accept=".json,application/json" hidden></label><div style="margin-top:12px"><label class="btn" style="display:inline-block;cursor:pointer">♻ Actualizar catálogo revisado (sin borrar) <input id="catalogReviewImport" type="file" accept=".json,application/json" hidden></label></div><p class="muted small">Actualiza por código Carballa el producto principal y su formato. No modifica las referencias originales ni elimina clientes o movimientos. Antes de aplicar se mostrará un resumen y se descargará copia de seguridad.</p><p class="small muted">Los números de registro provienen del Excel de Carballa: todavía no equivalen a una comprobación oficial MAPA. Las referencias con el mismo nombre comercial y formato se consideran posibles duplicados; no se incorporan dos veces. Los productos sin categoría se marcan como «Otros» pendientes de revisión. Tras importarlo, deja que Drive sincronice antes de abrir la tablet.</p></div><div class="half card"><h2>Configuración</h2><form id="techForm" class="stack">${input('Nombre del técnico / perfil','tech','text',model.tech,'required')}<button class="btn">Guardar nombre</button></form><p class="notice">Este archivo HTML no autentica usuarios: cada dispositivo o perfil de navegador tiene sus propios datos. Cada instalación corresponde a un técnico (5 técnicos previstos). No abras dos carteras distintas en el mismo perfil de navegador.</p></div><div class="half card"><h2>Copias de seguridad</h2><div class="stack"><button class="btn" id="backupNow">⬇ Descargar copia completa (JSON)</button><label class="btn alt" style="text-align:center;cursor:pointer">⬆ Restaurar copia completa <input id="restoreFile" type="file" accept=".json,application/json" hidden></label><div class="muted">Restaurar sustituye todos los datos actuales: se pedirá confirmación.</div></div></div><div class="half card"><h2>Compartir un cliente</h2>${select('Cliente','shareCustomer',customerOptions())}<div class="actions"><button class="btn" id="exportClient">Exportar ficha del cliente</button></div><label class="btn alt" style="display:block;text-align:center;margin-top:10px;cursor:pointer">Importar cliente compartido <input id="importClient" type="file" accept=".json,application/json" hidden></label><div class="notice" style="margin-top:10px">La importación compara identificadores y suma únicamente registros nuevos: movimientos, visitas, pedidos, documentos y planes. Si un mismo registro tiene versiones incompatibles, detiene el intercambio sin sobrescribir datos. Muestra un resumen y realiza copia local antes de incorporar cambios. El intercambio por archivo no es sincronización en tiempo real.</div></div><div class="half card"><h2>Informes para Excel</h2><div class="stack"><button class="btn alt" id="csvStock">Descargar existencias (.csv)</button><button class="btn alt" id="csvHistory">Descargar historial (.csv)</button><button class="btn alt" id="csvPlans">Descargar avance de planes (.csv)</button><button class="btn alt" id="csvVisits">Descargar visitas (.csv)</button><button class="btn alt" id="csvOrders">Descargar pedidos (.csv)</button><button class="btn alt" id="csvAlerts">Descargar alertas (.csv)</button><p class="muted">Los archivos CSV se abren en Excel. Para el archivo completo con imágenes utiliza la copia JSON.</p></div></div><div class="full card"><h2>🆕 Empezar con el nuevo catálogo</h2><p>Reinicia únicamente <b>productos, movimientos y planes de prueba</b>. <b>Conserva el directorio de clientes Carballa y los agricultores incorporados</b>, además de las visitas, documentos, pedidos y alertas. Se guardará copia antes del cambio.</p><button class="btn" id="resetProductsOnly" ${model.productionMode?'disabled':''} ${!driveIsConnected()||syncBusy?'disabled':''}>Reiniciar productos sin borrar clientes</button><p class="small muted">Requiere Google Drive conectado y confirmación escrita. No desinstales la aplicación.</p></div><div class="full card"><h2>🧽 Borrar solo movimientos de prueba</h2><p class="muted">Elimina compras, aplicaciones, revisiones de existencias y otras salidas, pero conserva clientes activos, directorio de clientes, catálogo Carballa, productos incorporados, planes, visitas y pedidos. Deja todas las existencias a cero y mantiene sus fichas.</p><button class="btn alt" id="clearTestMovements" ${model.productionMode?'disabled':''} ${!driveIsConnected()?'disabled':''}>Borrar movimientos de prueba (con copia)</button><p class="small muted">Requiere Drive conectado y confirmación escrita. Después, sincroniza manualmente la tablet para evitar que recupere los movimientos anteriores.</p></div><div class="full card"><h2>🧹 Reiniciar datos de prueba</h2><p class="muted">Prepara un catálogo nuevo. Elimina clientes, productos, movimientos y también sus planes, fotografías, visitas, pedidos y alertas para mantener consistencia. La tablet aplicará el reinicio al sincronizar.</p><button class="btn alt" id="resetTests" ${model.productionMode?'disabled':''} ${!driveIsConnected()?'disabled':''}>Reiniciar datos de prueba con copia</button><p class="small muted">Requiere Drive conectado y una confirmación escrita. No usar con datos reales.</p></div><div class="full card"><h2>Protección de los datos</h2><p class="muted">El dispositivo debe tener bloqueo de pantalla, copias frecuentes y almacenamiento suficiente. Los ficheros exportados no están cifrados; compártelos solo con los técnicos autorizados. La aplicación no sincroniza ni verifica autorizaciones o registros oficiales de fitosanitarios.</p></div></div>`}
 function showModal(html){$('modalBody').innerHTML=html;$('modal').showModal()}
 async function submitCustomer(e){e.preventDefault();if(model.customers.filter(c=>!clientArchived(c.id)).length>=100)return t('Límite de 100 clientes por técnico','error');let f=new FormData(e.target);let name=f.get('name').trim();if(model.customers.some(x=>x.name.toLowerCase()===name.toLowerCase()))return t('Ya existe ese cliente','error');let c={id:id(),name,ref:f.get('ref').trim(),place:f.get('place').trim(),phone:String(f.get('phone')||'').trim(),created:stamp()};model.customers.push(c);await save();selected=c.id;customerTab='stock';navigate('cliente');t('Cliente creado')}
 
@@ -1633,7 +1633,7 @@ function validateMove(f){let cid=f.get('customer'),pid=f.get('product'),p=prod(p
 function fifoLotAllocation(cid,pid,required){
  const p=prod(pid),summary=lotSummary(cid,pid);if(!p||!Number.isFinite(required)||required<=0)return null;
  const family=stockGroupKey(p),dates=new Map();
- for(const m of model.movements){
+ for(const m of activeMovements()){
   if(m.customerId!==cid||stockGroupKey(prod(m.productId))!==family||m.kind!=='entrada'||!String(m.lot||'').trim())continue;
   const name=String(m.lot).trim(),date=String(m.date||'9999-12-31');
   if(!dates.has(name)||date<dates.get(name))dates.set(name,date);
@@ -1724,7 +1724,7 @@ async function submitDoc(e){e.preventDefault();let f=new FormData(e.target),file
 // La importación suma registros ausentes y nunca reemplaza silenciosamente datos.
 function exportCustomer(cid){
  const c=cust(cid);if(!c)return t('Selecciona un cliente','error');
- const moves=model.movements.filter(x=>x.customerId===cid);
+ const moves=activeMovements().filter(x=>x.customerId===cid);
  const ids=new Set(moves.map(x=>x.productId));
  const clientPlans=model.plans.filter(x=>x.customerId===cid);
  for(const pl of clientPlans)for(const l of pl.lines||[])ids.add(l.productId);
@@ -1828,7 +1828,7 @@ async function importCustomer(file){
 }
 async function restore(file){let x=JSON.parse(await file.text());ensure(x);if(!confirm(`¿Sustituir TODOS los datos locales por esta copia (${x.customers.length} clientes, ${x.movements.length} movimientos)?\n\nDescarga antes un respaldo si necesitas conservar lo actual.`))return;model=x;await save();navigate('inicio');t('Copia restaurada')}
 function csv(rows,filename){let enc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';download('\ufeff'+rows.map(r=>r.map(enc).join(';')).join('\r\n'),filename,'text/csv;charset=utf-8')}
-function exportCSV(which){if(which==='stock'){let rows=[['Cliente','Referencia','Producto','Unidad','Stock']];model.customers.forEach(c=>productsFor(c.id).forEach(p=>rows.push([c.name,c.ref,stockDisplayName(p),stockUnit(p),fmt(fromStockBase(stockBase(c.id,p.id),p))])));csv(rows,'AgroStock_existencias_'+today()+'.csv')}else{let rows=[['Fecha','Registrado','Técnico','Cliente','Tipo','Producto','Categoría','Cantidad firmada','Unidad','Parcela','Hectáreas','Plan de abonado','Observaciones','Lote','ID movimiento']];model.movements.forEach(m=>{let p=prod(m.productId);rows.push([m.date,m.recorded,m.technician,cName(m.customerId),m.kind,pName(m.productId),catLabel(p?.category),p?fmt(fromStockBase(m.delta,p)):'',stockUnit(p),m.plot,m.area,findPlanLine(m.planLineId)?.plan.name||'',m.notes,m.lot||'',m.id])});csv(rows,'AgroStock_movimientos_'+today()+'.csv')}t('CSV descargado para Excel')}
+function exportCSV(which){if(which==='stock'){let rows=[['Cliente','Referencia','Producto','Unidad','Stock']];model.customers.forEach(c=>productsFor(c.id).forEach(p=>rows.push([c.name,c.ref,stockDisplayName(p),stockUnit(p),fmt(fromStockBase(stockBase(c.id,p.id),p))])));csv(rows,'AgroStock_existencias_'+today()+'.csv')}else{let rows=[['Fecha','Registrado','Técnico','Cliente','Tipo','Producto','Categoría','Cantidad firmada','Unidad','Parcela','Hectáreas','Plan de abonado','Observaciones','Lote','ID movimiento']];activeMovements().forEach(m=>{let p=prod(m.productId);rows.push([m.date,m.recorded,m.technician,cName(m.customerId),m.kind,pName(m.productId),catLabel(p?.category),p?fmt(fromStockBase(m.delta,p)):'',stockUnit(p),m.plot,m.area,findPlanLine(m.planLineId)?.plan.name||'',m.notes,m.lot||'',m.id])});csv(rows,'AgroStock_movimientos_'+today()+'.csv')}t('CSV descargado para Excel')}
 function norm(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()}
 function findByName(items,q){let x=norm(q);return items.find(a=>norm(a.name)===x)||items.filter(a=>norm(a.name).includes(x)||x.includes(norm(a.name))).sort((a,b)=>b.name.length-a.name.length)[0]}
 function spokenNumbers(raw){
@@ -1940,7 +1940,7 @@ function dictate(){let SR=window.SpeechRecognition||window.webkitSpeechRecogniti
 // Planes de abonado: objetivos por producto, campaña y parcela; cada aplicación se vincula expresamente a una línea.
 const catLabel=c=>({fitosanitario:'Fitosanitario',fertilizante:'Fertilizante',enmienda:'Enmienda',difusor:'Difusor',otro:'Otro'})[c]||'Fitosanitario';
 function findPlanLine(lineId){if(!lineId)return null;for(let plan of model.plans||[])for(let line of plan.lines||[])if(line.id===lineId)return {plan,line};return null}
-function planApplied(lineId){return model.movements.filter(m=>m.kind==='tratamiento'&&m.planLineId===lineId).reduce((s,m)=>s-Math.min(0,m.delta),0)}
+function planApplied(lineId){return activeMovements().filter(m=>m.kind==='tratamiento'&&m.planLineId===lineId).reduce((s,m)=>s-Math.min(0,m.delta),0)}
 function planLineOptions(cid,pid){return (model.plans||[]).filter(p=>p.customerId===cid).flatMap(p=>(p.lines||[]).filter(l=>!pid||l.productId===pid).map(l=>`<option value="${esc(l.id)}">${esc(p.name)} — ${esc(pName(l.productId))} · ${esc(l.plot||'Todas las parcelas')}</option>`)).join('')}
 function planOverview(cid){let plans=model.plans.filter(p=>p.customerId===cid);if(!plans.length)return '<div class="empty">Este cliente todavía no tiene planes de abonado. Crea uno aquí mismo.</div>';return plans.map(p=>`<div style="margin-bottom:23px"><div class="planheadline"><h3>${esc(p.name)} · ${esc(p.campaign)}</h3><span class="pill">${esc(p.plot||'Sin parcela especificada')}</span></div><p class="muted">${esc(p.start||'Sin inicio')} — ${esc(p.end||'Sin fin')} · ${esc(p.notes||'')}</p>${p.lines.map(l=>{let product=prod(l.productId),planned=l.targetBase,done=planApplied(l.id),pct=planned>0?done/planned*100:0,unit=product?.unit||'kg';return `<div class="planline"><div class="planheadline"><b>${esc(pName(l.productId))}</b><span class="pill ${pct>=100?'':'warn'}">${fmt(pct)} %</span></div><div class="progress"><div style="width:${Math.max(0,Math.min(100,pct))}%"></div></div><div class="row small between" style="margin-top:7px"><span>Aplicado: <b>${fmt(fromBase(done,unit))} ${esc(unit)}</b></span><span>Previsto: ${fmt(fromBase(planned,unit))} ${esc(unit)}</span><span>${done>=planned?'Objetivo alcanzado':'Pendiente: '+fmt(fromBase(planned-done,unit))+' '+esc(unit)}</span></div><button class="btn alt" data-apply-line="${esc(l.id)}" style="margin-top:10px">+ Registrar aplicación</button></div>`}).join('')}</div>`).join('')}
 function clientPlansPanel(cid){
@@ -1958,7 +1958,7 @@ function exportPlansCSV(){let rows=[['Cliente','Plan','Campaña','Parcela','Prod
 
 // Seguimiento de visitas, pedidos y alertas: todos los datos permanecen locales.
 function daysBetween(a,b){let x=Date.parse(a+'T12:00:00Z'),y=Date.parse(b+'T12:00:00Z');return Number.isFinite(x)&&Number.isFinite(y)?Math.round((y-x)/86400000):null}
-function lastPhyto(customerId,plot){let key=norm(plot||'');return model.movements.filter(m=>m.customerId===customerId&&m.kind==='tratamiento'&&['fitosanitario','difusor'].includes(prod(m.productId)?.category)&&(!key||norm(m.plot||'')===key)&&m.date<=today()).sort((a,b)=>b.date.localeCompare(a.date))[0]||null}
+function lastPhyto(customerId,plot){let key=norm(plot||'');return activeMovements().filter(m=>m.customerId===customerId&&m.kind==='tratamiento'&&['fitosanitario','difusor'].includes(prod(m.productId)?.category)&&(!key||norm(m.plot||'')===key)&&m.date<=today()).sort((a,b)=>b.date.localeCompare(a.date))[0]||null}
 function alertState(a){let last=lastPhyto(a.customerId,a.plot),elapsed=last?daysBetween(last.date,today()):null;return {...a,last,elapsed,state:!a.enabled?'desactivada':!last?'sin aplicación':elapsed>=Number(a.days)?'vencida':'en plazo',remaining:last?Math.max(0,Number(a.days)-elapsed):null}}
 function allAlertStates(cid=''){return model.alerts.filter(a=>!cid||a.customerId===cid).map(alertState).sort((a,b)=>Number(b.state==='vencida')-Number(a.state==='vencida'))}
 function alertSummary(a){return `<div class="filetile" style="margin:8px 0"><div class="row between"><b>${esc(cName(a.customerId))} · ${esc(a.plot||'Todas las parcelas')}</b><span class="pill ${a.state==='vencida'?'red':a.state==='en plazo'?'':'warn'}">${esc(a.state)}</span></div><p class="small">Intervalo: <b>${Number(a.days)} días</b> · Última aplicación: <b>${esc(a.last?.date||'Sin registrar')}</b>${a.last?` · Transcurridos: ${a.elapsed} días · ${a.state==='en plazo'?'Restan '+a.remaining+' días':'Plazo alcanzado'}`:''}</p><div class="muted small">${esc(a.reason||'')}</div><div class="actions"><button class="btn alt" data-toggle-alert="${esc(a.id)}">${a.enabled?'Desactivar':'Activar'}</button><button class="btn danger" data-del-alert="${esc(a.id)}">Eliminar regla</button></div></div>`}
@@ -1966,6 +1966,94 @@ function alertsList(cid){let arr=allAlertStates(cid);return arr.length?arr.map(a
 function alertsScreen(){let overdue=allAlertStates().filter(a=>a.state==='vencida');return `${head('Alertas por aplicación fitosanitaria','El técnico fija los días según climatología y estado sanitario de la parcela.')}<div class="grid"><div class="half card"><h2>Configurar seguimiento</h2><form id="createAlert" class="stack">${select('Productor *','customer',customerOptions(selected))}${input('Parcela / recinto (vacío = cualquiera)','plot','text','','placeholder="Ej.: Parcela Norte"')}${input('Días desde última aplicación *','days','number','10','required min="1" max="365" step="1"')}<div class="field"><label>Motivo y criterio técnico</label><textarea name="reason" placeholder="Estado sanitario, lluvia, previsión, evolución del mildiu..."></textarea></div><button class="btn">Guardar alerta</button></form><div class="notice" style="margin-top:12px">El plazo cuenta desde la última aplicación fitosanitaria registrada de esa parcela. Si dejas la parcela vacía, cuenta desde la última del productor. No calcula seguridad ni plazo legal de reentrada. La alerta es de seguimiento, no una recomendación automática de tratar.</div></div><div class="half card"><h2>Alertas vencidas (${overdue.length})</h2>${overdue.length?overdue.map(alertSummary).join(''):'<div class="empty">Sin alertas vencidas.</div>'}<div class="notice">Avisos visibles al abrir la aplicación. Sin servidor ni notificaciones push, no se enviarán avisos al teléfono cuando la aplicación esté cerrada.</div></div><div class="full card"><h2>Todas las alertas (${model.alerts.length})</h2>${alertsList()}</div></div>`}
 async function submitAlert(e){e.preventDefault();let f=new FormData(e.target),customerId=f.get('customer'),days=Number(f.get('days')),plot=String(f.get('plot')||'').trim();if(!cust(customerId)||!Number.isInteger(days)||days<1||days>365)return t('Elige productor y un intervalo entre 1 y 365 días','error');let current=model.alerts.find(a=>a.customerId===customerId&&norm(a.plot)===norm(plot));if(current&&!confirm('Ya hay una alerta para este productor y parcela. ¿Actualizar sus días y criterio?'))return;let item={customerId,plot,days,reason:String(f.get('reason')||''),enabled:true,updated:stamp(),technician:model.tech};if(current)Object.assign(current,item);else model.alerts.push({id:id(),...item});await save();selected=customerId;render();t('Seguimiento guardado')}
 // Las retiradas se sincronizan como marcas, sin destruir registros anteriores.
+
+// Retirada selectiva de pruebas: conservar el historial bruto y propagar marcas a Drive.
+function activeMovements(data=model){
+ const deleted=new Set((data.deletedRecords||[]).filter(x=>x.type==='movements').map(x=>x.recordId));
+ return (data.movements||[]).filter(x=>!deleted.has(x.id));
+}
+let trialCleaningSelection=new Set();
+function cleaningGroups(){
+ const groups=new Map();
+ for(const m of activeMovements()){
+  const key=m.operationId||m.id;
+  if(!groups.has(key))groups.set(key,{id:key,items:[],date:String(m.date||''),customerId:m.customerId});
+  groups.get(key).items.push(m);
+ }
+ return [...groups.values()].sort((a,b)=>b.date.localeCompare(a.date)||String(b.items[0]?.recorded||'').localeCompare(String(a.items[0]?.recorded||'')));
+}
+function trialCleanPanel(){
+ const groups=cleaningGroups();
+ const activeVisits=model.visits.filter(v=>!recordRemoved('visits',v.id));
+ const activeOrders=model.orders.filter(o=>!recordRemoved('orders',o.id));
+ const check=(key)=>trialCleaningSelection.has(key)?'checked':'';
+ const moveRows=groups.map(g=>{
+  const first=g.items[0],p=prod(first.productId);
+  const names=[...new Set(g.items.map(m=>stockDisplayName(prod(m.productId))||'Producto no localizado'))].join(', ');
+  const kinds={entrada:'Compra',tratamiento:'Aplicación',revision:'Revisión',salida:'Otra salida',asignacion_lote:'Asignación de lotes'};
+  return `<label class="filetile" style="display:block;margin:7px 0;cursor:pointer"><input type="checkbox" data-trial-choose="movement:${esc(g.id)}" ${check('movement:'+g.id)}> <strong>${esc(g.date||'Sin fecha')} · ${esc(cName(g.customerId))}</strong> · ${esc(kinds[first.kind]||first.kind)}<div class="small muted" style="padding-left:24px">${esc(names)} · ${g.items.length} línea(s) de movimiento</div></label>`;
+ }).join('');
+ const visitRows=activeVisits.map(v=>`<label class="filetile" style="display:block;margin:7px 0;cursor:pointer"><input type="checkbox" data-trial-choose="visits:${esc(v.id)}" ${check('visits:'+v.id)}> <strong>${esc(v.date)} · ${esc(cName(v.customerId))}</strong> · Visita<div class="small muted" style="padding-left:24px">${esc(String(v.notes||'').slice(0,130))}</div></label>`).join('');
+ const orderRows=activeOrders.map(o=>`<label class="filetile" style="display:block;margin:7px 0;cursor:pointer"><input type="checkbox" data-trial-choose="orders:${esc(o.id)}" ${check('orders:'+o.id)}> <strong>${esc(o.date)} · ${esc(cName(o.customerId))}</strong> · Pedido<div class="small muted" style="padding-left:24px">${esc(String(o.details||'').slice(0,130))}</div></label>`).join('');
+ return `<div class="full card"><h2>🧹 Limpiar registros de prueba — selección segura</h2><p>Marca únicamente los movimientos, visitas y pedidos que eran pruebas. Los registros sin marcar, incluidas las visitas reales, se conservarán. Las compras y aplicaciones retiradas dejarán de afectar a existencias y lotes. Se guardará copia JSON antes de aplicar cambios.</p>
+ <div class="notice"><strong>Seleccionados: ${trialCleaningSelection.size}</strong> · Movimientos/operaciones: ${groups.length} · Visitas: ${activeVisits.length} · Pedidos: ${activeOrders.length}. No se borran clientes, productos, documentos ni planes.</div>
+ <div class="actions"><button type="button" class="btn alt" id="trialClearSelection">Desmarcar todo</button><button type="button" class="btn" id="trialApplyCleanup" ${!trialCleaningSelection.size||syncBusy?'disabled':''}>Retirar solo los seleccionados</button></div>
+ <details><summary style="cursor:pointer;font-weight:600">Ver operaciones y movimientos (${groups.length})</summary><div style="max-height:420px;overflow-y:auto">${moveRows||'<p class="muted">Sin movimientos activos.</p>'}</div></details>
+ <details><summary style="cursor:pointer;font-weight:600">Ver visitas (${activeVisits.length})</summary><div style="max-height:330px;overflow-y:auto">${visitRows||'<p class="muted">Sin visitas activas.</p>'}</div></details>
+ <details><summary style="cursor:pointer;font-weight:600">Ver pedidos (${activeOrders.length})</summary><div style="max-height:330px;overflow-y:auto">${orderRows||'<p class="muted">Sin pedidos activos.</p>'}</div></details>
+ <p class="small muted">La retirada es lógica y reversible desde una copia anterior. Un dispositivo con versión antigua puede no respetar las marcas: actualiza móvil y tablet a v122 antes de sincronizar. Si una operación está relacionada con otras, la aplicación verificará que no queden referencias cruzadas.</p></div>`;
+}
+async function applyTrialCleanup(){
+ if(syncBusy)return t('Espera a finalizar la sincronización.','error');
+ if(!trialCleaningSelection.size)return;
+ const groups=cleaningGroups(),byId=new Map(groups.map(g=>[g.id,g]));
+ const ids=new Set(),actions=[];
+ for(const key of trialCleaningSelection){
+  const [type,recordId]=[key.slice(0,key.indexOf(':')),key.slice(key.indexOf(':')+1)];
+  if(type==='movement'){
+   const group=byId.get(recordId);if(!group)continue;
+   for(const m of group.items)ids.add(m.id);
+  }else if(['visits','orders'].includes(type)){
+   const rec=(model[type]||[]).find(x=>x.id===recordId);
+   if(rec&&!recordRemoved(type,recordId))actions.push({type,recordId,customerId:rec.customerId});
+  }
+ }
+ // Reconsider every dependent assignment and purchase linkage; no orphan references.
+ const active=activeMovements();
+ let changed=true;
+ while(changed){
+  changed=false;
+  for(const m of active){
+   if(ids.has(m.id))continue;
+   if([m.pendingMovementId,m.linkedPurchaseId].some(ref=>ref&&ids.has(ref))){
+    // Include all lines of the dependent operation to avoid partial historic operations.
+    const group=byId.get(m.operationId||m.id);
+    for(const sibling of group?.items||[m])if(!ids.has(sibling.id)){ids.add(sibling.id);changed=true}
+   }
+  }
+ }
+ // A removed assignment must not leave the original pending movement in inconsistent lot state.
+ for(const m of active){
+  if(ids.has(m.id))continue;
+  if([m.pendingMovementId,m.linkedPurchaseId].some(ref=>ref&&ids.has(ref)))throw Error('Hay una operación vinculada no seleccionada. No se modificó ningún registro.');
+ }
+ const unique=[...ids].filter(id=>!recordRemoved('movements',id));
+ if(!unique.length&&!actions.length)return t('No se han encontrado registros nuevos para retirar.');
+ const message='RETIRAR DATOS DE PRUEBA\\n\\nMovimientos individuales (incluidas líneas vinculadas): '+unique.length+
+  '\\nVisitas: '+actions.filter(x=>x.type==='visits').length+
+  '\\nPedidos: '+actions.filter(x=>x.type==='orders').length+
+  '\\n\\nLos datos reales NO marcados permanecerán. El stock se recalculará sin los movimientos retirados.\\nSe descargará un respaldo completo ANTES. ¿Continuar?';
+ if(!confirm(message))return;
+ if(prompt('Para confirmar escribe exactamente: LIMPIAR PRUEBAS')!=='LIMPIAR PRUEBAS')return t('Limpieza cancelada.');
+ backup();
+ const now=stamp();
+ const newMarks=[...unique.map(recordId=>({id:'removed-movements-'+recordId,type:'movements',recordId,at:now,technician:model.tech})),
+  ...actions.map(x=>({id:'removed-'+x.type+'-'+x.recordId,...x,at:now,technician:model.tech}))];
+ const prior=model.deletedRecords.length;
+ model.deletedRecords.push(...newMarks);
+ try{await save()}catch(e){model.deletedRecords.length=prior;throw e}
+ trialCleaningSelection.clear();render();t('Pruebas retiradas. Conserva el respaldo y sincroniza los dispositivos actualizados.');
+}
 function recordRemoved(type,recordId,data=model){
  return !!(data.deletedRecords||[]).find(x=>x.type===type&&x.recordId===recordId);
 }
@@ -2019,7 +2107,7 @@ const mcreate=$('masterCreate');if(mcreate)mcreate.onclick=masterCreate;
 const mupdate=$('masterUpdate');if(mupdate)mupdate.onclick=masterUpdate;let updateButton=$('reloadVersion');if(updateButton)updateButton.onclick=()=>{if(!navigator.onLine)return t('Necesitas internet para actualizar la versión.','error');if(confirm('¿Quieres comprobar y cargar la versión más reciente de AgroStock? Los datos y la sincronización automática no cambiarán.'))window.location.href='./?actualizar=manual&t='+Date.now()};document.querySelectorAll('[data-home-move]').forEach(b=>b.onclick=()=>{selected='';pendingAction={kind:b.dataset.homeMove};navigate('clientes');t('Selecciona el cliente para registrar el movimiento.');});document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav==='planes'){pendingAction=null;if(selected&&cust(selected)){customerTab='planes';navigate('cliente')}else{navigate('clientes');t('Selecciona un cliente para consultar su plan de abonado.')}return;}if(b.dataset.nav==='clientes'||b.dataset.nav==='inicio'||b.dataset.nav==='productos'||b.dataset.nav==='datos')pendingAction=null;navigate(b.dataset.nav)});document.querySelectorAll('[data-list-status]').forEach(b=>b.onclick=()=>{showArchivedCustomers=b.dataset.listStatus==='baja';filter='';render()});
 document.querySelectorAll('[data-client-status]').forEach(b=>b.onclick=()=>changeClientStatus(b.dataset.clientStatus,b.dataset.archived==='1'));
 document.querySelectorAll('[data-client]').forEach(b=>b.onclick=()=>{selected=b.dataset.client;stockHistoryProductId='';customerTab='stock';if(pendingAction&&!pendingAction.customerId)pendingAction.customerId=selected;navigate('cliente')});document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>{pendingAction=null;stockHistoryProductId='';customerTab=b.dataset.ctab;render()});document.querySelectorAll('[data-stock-direct]').forEach(b=>b.onclick=()=>{const pid=b.dataset.stockProduct,kind=b.dataset.stockDirect;if(!prod(pid)||clientArchived(selected))return;pendingAction={kind,customerId:selected,productId:pid,date:today()};customerTab='stock';render();$('activeMovementPanel')?.scrollIntoView({behavior:'smooth',block:'start'});});document.querySelectorAll('[data-stock-history]').forEach(b=>b.onclick=()=>{stockHistoryProductId=b.dataset.stockHistory;render();$('stockProductHistory')?.scrollIntoView({behavior:'smooth',block:'start'})});const closeStockHistory=$('closeStockHistory');if(closeStockHistory)closeStockHistory.onclick=()=>{stockHistoryProductId='';render()};document.querySelectorAll('[data-client-plan]').forEach(b=>b.onclick=()=>{pendingAction=null;customerTab='planes';render()});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{pendingAction={kind:b.dataset.add,customerId:selected};navigate('cliente');const panel=$('activeMovementPanel');if(panel)panel.scrollIntoView({behavior:'instant',block:'start'});});const cancelClientMovement=$('cancelClientMovement');if(cancelClientMovement)cancelClientMovement.onclick=()=>{pendingAction=null;render()};document.querySelectorAll('[data-export-client]').forEach(b=>b.onclick=()=>exportCustomer(b.dataset.exportClient));document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{$('command').value=b.dataset.example;showInterpret()});document.querySelectorAll('[data-viewdoc]').forEach(b=>b.onclick=()=>{let d=model.documents.find(x=>x.id===b.dataset.viewdoc);showModal(`<h2>${esc(d.name)}</h2><p class="muted">${esc(cName(d.customerId))}</p><img class="docimg" src="${d.img}"><p>${esc(d.notes)}</p>`) });
-document.querySelectorAll('[data-apply-line]').forEach(b=>b.onclick=()=>{let pl=findPlanLine(b.dataset.applyLine);if(pl){pendingAction={kind:'tratamiento',customerId:pl.plan.customerId,productId:pl.line.productId,planLineId:pl.line.id,plot:pl.line.plot||pl.plan.plot};selected=pl.plan.customerId;navigate('cliente')}});document.querySelectorAll('[data-remove-visit]').forEach(b=>b.onclick=()=>removeIndividualRecord('visits',b.dataset.removeVisit));document.querySelectorAll('[data-remove-order]').forEach(b=>b.onclick=()=>removeIndividualRecord('orders',b.dataset.removeOrder));const prodMode=$('enableProductionMode');if(prodMode)prodMode.onclick=enableProductionMode;document.querySelectorAll('[data-dictate]').forEach(b=>b.onclick=()=>dictateTo(b.dataset.dictate));
+document.querySelectorAll('[data-apply-line]').forEach(b=>b.onclick=()=>{let pl=findPlanLine(b.dataset.applyLine);if(pl){pendingAction={kind:'tratamiento',customerId:pl.plan.customerId,productId:pl.line.productId,planLineId:pl.line.id,plot:pl.line.plot||pl.plan.plot};selected=pl.plan.customerId;navigate('cliente')}});document.querySelectorAll('[data-trial-choose]').forEach(el=>el.onchange=e=>{const key=el.dataset.trialChoose;if(e.target.checked)trialCleaningSelection.add(key);else trialCleaningSelection.delete(key);const submit=$('trialApplyCleanup');if(submit)submit.disabled=!trialCleaningSelection.size;});const clearTrial=$('trialClearSelection');if(clearTrial)clearTrial.onclick=()=>{trialCleaningSelection.clear();render()};const applyTrial=$('trialApplyCleanup');if(applyTrial)applyTrial.onclick=()=>applyTrialCleanup().catch(e=>t(e.message,'error'));document.querySelectorAll('[data-remove-visit]').forEach(b=>b.onclick=()=>removeIndividualRecord('visits',b.dataset.removeVisit));document.querySelectorAll('[data-remove-order]').forEach(b=>b.onclick=()=>removeIndividualRecord('orders',b.dataset.removeOrder));const prodMode=$('enableProductionMode');if(prodMode)prodMode.onclick=enableProductionMode;document.querySelectorAll('[data-dictate]').forEach(b=>b.onclick=()=>dictateTo(b.dataset.dictate));
 for(const fieldId of ['orderDetails','visitNotes','command']){const field=$(fieldId);if(field){
  field.addEventListener('input',()=>normalizeOrderField(field,false));
  field.addEventListener('change',()=>normalizeOrderField(field,true));
