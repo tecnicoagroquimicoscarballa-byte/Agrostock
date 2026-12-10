@@ -1,5 +1,18 @@
 # AgroStock — despliegue Carballa para cinco técnicos
 
+## Simplificación y comienzo desde cero — v129 (10 de diciembre de 2026)
+
+- **Inicio**: enlaces a Clientes, Productos, Visitas y Pedidos; formulario de voz/texto plegable y últimos movimientos (solo cuando existan), sin contadores de prueba ni alertas superpuestas.
+- **Datos y copias**: solo Google Drive (conectar, elegir cuenta, sincronizar), actualización de AgroStock y descarga de respaldo JSON. Excepcionalmente, hasta completar el primer borrado, un bloque plegado **«Preparar un comienzo desde cero»** permite un reinicio total.
+- **Reinicio completo solicitado**: se vacían todos los registros del perfil (clientes, catálogo, directorio, productos, movimientos, visitas, notas y fotos de visitas, documentos, planes, alertas, pedidos, selecciones, etc.), incluidas las visitas anteriormente consideradas reales. La operación pide conexión a Drive, confirma por frase `EMPEZAR DE CERO`, descarga respaldo local, guarda una copia anterior de Drive en appData y reemplaza la copia principal en Drive por una base vacía con nueva generación `syncEpoch`. El bloque desaparece después de completarse. **Publicar esta versión NO borra ningún dato: el reinicio debe activarse en la aplicación conectada a la cuenta correcta.**
+- Si el dispositivo secundario tiene datos de la generación anterior, actualizarlo a v129, pulsar «Sincronizar ahora», aceptar el reinicio de esa cuenta y conservar la copia descargada. El modo real antiguo no impide aceptar un reinicio nuevo expresamente confirmado.
+- El catálogo y directorio de Carballa también se vacían, por petición de comenzar totalmente desde cero. Para recargarlos después, están los botones **«Cargar catálogo Carballa» en Productos** y **«Cargar directorio Carballa» en Clientes**.
+- **Productos**: buscador «Mis productos», cinco referencias usadas recientemente debajo; búsqueda con acciones «Incorporar a cliente», «Editar ficha» y «Retirar». Al incorporar, se elige agricultor y se abre Compra o Revisión física con producto seleccionado, sin crear cantidades ficticias. Debajo queda el buscador del catálogo y la opción de añadir productos externos.
+- La función de base maestra compartida y los controles avanzados quedan fuera de «Datos y copias», sin modificar por ahora su código ni conectarla automáticamente.
+- Las copias anteriores, tanto JSON descargados como respaldo remoto, se conservan expresamente para recuperación; no equivale a una eliminación irreversible de todos los archivos de respaldo.
+- Antes de usar datos reales conviene verificar en móvil y tablet la instalación, sincronización, stock, y copia de seguridad. Las pruebas en este despliegue son de sintaxis/código; no se ha verificado el reinicio real de Drive con la cuenta del usuario.
+
+
 ## Cuaderno de visitas y protección de datos reales — v126 (10 de diciembre de 2026)
 
 - En **Clientes → productor → Visitas**, o **Cuaderno de visitas**, se puede abrir una visita antigua o crear una nueva. **Dentro de cada visita** se añaden notas por escrito, dictados que se guardan como texto, y fotografías comprimidas. Son **elementos separados** `visitEntries` con `visitId`, sincronizados por ID en el mismo Drive del técnico; **no** se crea una visita nueva por cada nota.
@@ -40,7 +53,7 @@ Después de seleccionar, se solicita confirmación escrita **LIMPIAR PRUEBAS**, 
 **Limitaciones importantes:** el modo real es una protección en el código nuevo, no un control administrativo de servidor. Si un dispositivo sigue usando código antiguo, podría ofrecer los botones antiguos de reinicio: actualizarlo antes de seguir. Las eliminaciones individuales son retiradas lógicas, no borrado irreversible. Una limpieza selectiva compleja de movimientos históricos o lotes de prueba sigue requiriendo revisión manual y copias de seguridad.
 
 
-**Versión de código: v126 (10 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=126
+**Versión de código: v129 (10 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=129
 
 ## Arquitectura
 
