@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='125', APP_RELEASE_DATE='10/12/2026';
+const APP_RELEASE='126', APP_RELEASE_DATE='10/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],visitEntries:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -1994,8 +1994,12 @@ function selectTrialRecordsKeepingRealVisits(){
  if(syncBusy)return t('Finaliza primero la sincronización','error');
  const visits=model.visits.filter(v=>!recordRemoved('visits',v.id));
  const protectedVisits=visits.filter(realVisitProtected);
- if(!protectedVisits.length){
-  return alert('No se han identificado visitas de Vázquez Feijóo ni de Galiñanes Varela con esos nombres exactos en esta instalación. No se ha preseleccionado nada. Revisa los nombres y marca manualmente las pruebas.');
+ const hasVazquez=protectedVisits.some(v=>norm(cName(v.customerId)).includes('vazquez feijoo'));
+ const hasGalinanes=protectedVisits.some(v=>norm(cName(v.customerId)).includes('galinanes varela'));
+ if(!hasVazquez||!hasGalinanes){
+  return alert('No se han encontrado AMBOS productores protegidos en las visitas de esta instalación.\n\n'+
+   'Vázquez Feijóo: '+(hasVazquez?'encontrado':'NO ENCONTRADO')+'\nGaliñanes Varela: '+(hasGalinanes?'encontrado':'NO ENCONTRADO')+
+   '\n\nNo se ha preseleccionado nada. Revisa los nombres y marca manualmente únicamente las pruebas.');
  }
  const groups=cleaningGroups();
  trialCleaningSelection.clear();
