@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='124', APP_RELEASE_DATE='10/12/2026';
+const APP_RELEASE='125', APP_RELEASE_DATE='10/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],visitEntries:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -1983,6 +1983,33 @@ function cleaningGroups(){
  }
  return [...groups.values()].sort((a,b)=>b.date.localeCompare(a.date)||String(b.items[0]?.recorded||'').localeCompare(String(a.items[0]?.recorded||'')));
 }
+
+// Preselección basada en las dos fichas que el técnico identificó como trabajo real.
+// No se aplica hasta que el usuario revise y confirme la selección.
+function realVisitProtected(v){
+ const name=norm(cName(v.customerId));
+ return name.includes('vazquez feijoo')||name.includes('galinanes varela');
+}
+function selectTrialRecordsKeepingRealVisits(){
+ if(syncBusy)return t('Finaliza primero la sincronización','error');
+ const visits=model.visits.filter(v=>!recordRemoved('visits',v.id));
+ const protectedVisits=visits.filter(realVisitProtected);
+ if(!protectedVisits.length){
+  return alert('No se han identificado visitas de Vázquez Feijóo ni de Galiñanes Varela con esos nombres exactos en esta instalación. No se ha preseleccionado nada. Revisa los nombres y marca manualmente las pruebas.');
+ }
+ const groups=cleaningGroups();
+ trialCleaningSelection.clear();
+ for(const group of groups)trialCleaningSelection.add('movement:'+group.id);
+ for(const v of visits)if(!realVisitProtected(v))trialCleaningSelection.add('visits:'+v.id);
+ for(const o of model.orders)if(!recordRemoved('orders',o.id))trialCleaningSelection.add('orders:'+o.id);
+ render();
+ alert('PRESELECCIÓN — NO SE HA BORRADO NADA.\n\nVisitas protegidas (NO marcadas): '+protectedVisits.length+
+  '\nOperaciones de movimientos marcadas: '+groups.length+
+  '\nOtras visitas marcadas: '+(visits.length-protectedVisits.length)+
+  '\nPedidos marcados: '+model.orders.filter(o=>!recordRemoved('orders',o.id)).length+
+  '\n\nComprueba las casillas antes de confirmar. Los clientes, productos, documentos y planes no se eliminan mediante esta herramienta.');
+}
+
 function trialCleanPanel(){
  const groups=cleaningGroups();
  const activeVisits=model.visits.filter(v=>!recordRemoved('visits',v.id));
@@ -1998,7 +2025,7 @@ function trialCleanPanel(){
  const orderRows=activeOrders.map(o=>`<label class="filetile" style="display:block;margin:7px 0;cursor:pointer"><input type="checkbox" data-trial-choose="orders:${esc(o.id)}" ${check('orders:'+o.id)}> <strong>${esc(o.date)} · ${esc(cName(o.customerId))}</strong> · Pedido<div class="small muted" style="padding-left:24px">${esc(String(o.details||'').slice(0,130))}</div></label>`).join('');
  return `<div class="full card"><h2>🧹 Limpiar registros de prueba — selección segura</h2><p>Marca únicamente los movimientos, visitas y pedidos que eran pruebas. Los registros sin marcar, incluidas las visitas reales, se conservarán. Las compras y aplicaciones retiradas dejarán de afectar a existencias y lotes. Se guardará copia JSON antes de aplicar cambios.</p>
  <div class="notice"><strong>Seleccionados: ${trialCleaningSelection.size}</strong> · Movimientos/operaciones: ${groups.length} · Visitas: ${activeVisits.length} · Pedidos: ${activeOrders.length}. No se borran clientes, productos, documentos ni planes.</div>
- <div class="actions"><button type="button" class="btn alt" id="trialClearSelection">Desmarcar todo</button><button type="button" class="btn" id="trialApplyCleanup" ${!trialCleaningSelection.size||syncBusy?'disabled':''}>Retirar solo los seleccionados</button></div>
+ <div class="actions"><button type="button" class="btn alt" id="trialAutoSelect">Marcar pruebas excepto visitas de Vázquez Feijóo y Galiñanes Varela</button><button type="button" class="btn alt" id="trialClearSelection">Desmarcar todo</button><button type="button" class="btn" id="trialApplyCleanup" ${!trialCleaningSelection.size||syncBusy?'disabled':''}>Retirar solo los seleccionados</button></div>
  <details><summary style="cursor:pointer;font-weight:600">Ver operaciones y movimientos (${groups.length})</summary><div style="max-height:420px;overflow-y:auto">${moveRows||'<p class="muted">Sin movimientos activos.</p>'}</div></details>
  <details><summary style="cursor:pointer;font-weight:600">Ver visitas (${activeVisits.length})</summary><div style="max-height:330px;overflow-y:auto">${visitRows||'<p class="muted">Sin visitas activas.</p>'}</div></details>
  <details><summary style="cursor:pointer;font-weight:600">Ver pedidos (${activeOrders.length})</summary><div style="max-height:330px;overflow-y:auto">${orderRows||'<p class="muted">Sin pedidos activos.</p>'}</div></details>
@@ -2016,7 +2043,7 @@ async function applyTrialCleanup(){
    for(const m of group.items)ids.add(m.id);
   }else if(['visits','orders'].includes(type)){
    const rec=(model[type]||[]).find(x=>x.id===recordId);
-   if(rec&&!recordRemoved(type,recordId))actions.push({type,recordId,customerId:rec.customerId});
+   if(rec&&!recordRemoved(type,recordId)){if(type==='visits'&&realVisitProtected(rec))throw Error('La visita de '+cName(rec.customerId)+' está protegida como dato real y no se puede retirar desde esta limpieza.');actions.push({type,recordId,customerId:rec.customerId});}
   }
  }
  // Reconsider every dependent assignment and purchase linkage; no orphan references.
@@ -2063,6 +2090,7 @@ async function removeIndividualRecord(type,recordId){
  if(!['visits','orders'].includes(type))return;
  const rec=(model[type]||[]).find(x=>x.id===recordId);
  if(!rec||recordRemoved(type,recordId))return;
+ if(type==='visits'&&realVisitProtected(rec))return t('Visita protegida de '+cName(rec.customerId)+'. No se ha eliminado.','error');
  const noun=type==='visits'?'visita':'pedido';
  if(!confirm('¿Retirar este '+noun+' del historial visible de '+cName(rec.customerId)+'?\n\nSe descargará una copia de seguridad antes. El registro quedará identificado como retirado para que no reaparezca al sincronizar. No afecta al stock.'))return;
  backup();
@@ -2127,6 +2155,7 @@ async function removeVisitEntry(entryId){
  if(syncBusy)return t('Espera a finalizar la sincronización','error');
  const item=(model.visitEntries||[]).find(x=>x.id===entryId);
  if(!item||recordRemoved('visitEntries',entryId))return;
+ if(realVisitProtected(model.visits.find(v=>v.id===item.visitId)||{customerId:item.customerId}))return t('Esta visita está marcada como trabajo real. No se ha retirado el elemento.','error');
  if(!confirm('¿Retirar este elemento de la visita? Se descargará una copia.'))return;
  backup();model.deletedRecords.push({id:'removed-visitEntries-'+entryId,type:'visitEntries',recordId:entryId,customerId:item.customerId,at:stamp(),technician:model.tech});
  await save();render();t('Elemento retirado');
@@ -2136,7 +2165,7 @@ function ordersScreen(){return `${head('Pedidos por productor','Dicta o escribe 
 async function submitOrder(e){e.preventDefault();let f=new FormData(e.target),customerId=f.get('customer'),details=orderDigits(String(f.get('details')||'').trim());if(!cust(customerId)||!details)return t('Selecciona productor y detalla el pedido','error');model.orders.push({id:id(),customerId,date:f.get('date')||today(),details,status:'pendiente',created:stamp(),technician:model.tech});await save();selected=customerId;render();t('Pedido pendiente guardado')}
 function dictateTo(targetId){let target=$(targetId),SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!target)return;if(!SR)return t('Utiliza el micrófono del teclado: este navegador no permite dictado directo.','error');let r=new SR;r.lang='es-ES';r.interimResults=false;r.onresult=e=>{const spoken=e.results[0][0].transcript;target.value=(target.value+' '+orderDigits(spoken)).trim();normalizeOrderField(target,true);target.dispatchEvent(new Event('input',{bubbles:true}));t('Dictado incorporado. Revísalo antes de guardar.')};r.onerror=e=>t('No se pudo dictar: '+e.error,'error');try{r.start()}catch(e){t('No se pudo iniciar el micrófono','error')}}
 
-function exportExtraCSV(kind){let rows=[];if(kind==='visits'){rows=[['Fecha','Cliente','Técnico','Parcela','Notas']];model.visits.filter(v=>!recordRemoved('visits',v.id)).forEach(v=>rows.push([v.date,cName(v.customerId),v.technician,v.plot,v.notes]))}else if(kind==='orders'){rows=[['Fecha','Cliente','Técnico','Estado','Detalle']];model.orders.filter(o=>!recordRemoved('orders',o.id)).forEach(o=>rows.push([o.date,cName(o.customerId),o.technician,o.status,o.details]))}else{rows=[['Cliente','Parcela','Días configurados','Última aplicación','Días transcurridos','Estado','Motivo']];allAlertStates().forEach(a=>rows.push([cName(a.customerId),a.plot,a.days,a.last?.date||'',a.elapsed??'',a.state,a.reason]))}csv(rows,'AgroStock_'+kind+'_'+today()+'.csv');t('Informe CSV descargado')}
+function exportExtraCSV(kind){let rows=[];if(kind==='visits'){rows=[['Fecha','Cliente','Técnico','Parcela','Notas']];model.visits.filter(v=>!recordRemoved('visits',v.id)).forEach(v=>rows.push([v.date,cName(v.customerId),v.technician,v.plot,[v.notes,...visitEntriesFor(v.id).map(x=>x.text||'[Foto de visita]')].filter(Boolean).join(' | ')]))}else if(kind==='orders'){rows=[['Fecha','Cliente','Técnico','Estado','Detalle']];model.orders.filter(o=>!recordRemoved('orders',o.id)).forEach(o=>rows.push([o.date,cName(o.customerId),o.technician,o.status,o.details]))}else{rows=[['Cliente','Parcela','Días configurados','Última aplicación','Días transcurridos','Estado','Motivo']];allAlertStates().forEach(a=>rows.push([cName(a.customerId),a.plot,a.days,a.last?.date||'',a.elapsed??'',a.state,a.reason]))}csv(rows,'AgroStock_'+kind+'_'+today()+'.csv');t('Informe CSV descargado')}
 function wire(){
 document.querySelectorAll('[data-prod-tab]').forEach(b=>b.onclick=()=>{productCatalogTab=b.dataset.prodTab;productFilter='';render()});
 document.querySelectorAll('[data-product-hide]').forEach(b=>b.onclick=()=>changeProductStatus(b.dataset.productHide,b.dataset.hide==='1'));
@@ -2161,7 +2190,7 @@ const mcreate=$('masterCreate');if(mcreate)mcreate.onclick=masterCreate;
 const mupdate=$('masterUpdate');if(mupdate)mupdate.onclick=masterUpdate;let updateButton=$('reloadVersion');if(updateButton)updateButton.onclick=()=>{if(!navigator.onLine)return t('Necesitas internet para actualizar la versión.','error');if(confirm('¿Quieres comprobar y cargar la versión más reciente de AgroStock? Los datos y la sincronización automática no cambiarán.'))window.location.href='./?actualizar=manual&t='+Date.now()};document.querySelectorAll('[data-home-move]').forEach(b=>b.onclick=()=>{selected='';pendingAction={kind:b.dataset.homeMove};navigate('clientes');t('Selecciona el cliente para registrar el movimiento.');});document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav==='planes'){pendingAction=null;if(selected&&cust(selected)){customerTab='planes';navigate('cliente')}else{navigate('clientes');t('Selecciona un cliente para consultar su plan de abonado.')}return;}if(b.dataset.nav==='clientes'||b.dataset.nav==='inicio'||b.dataset.nav==='productos'||b.dataset.nav==='datos')pendingAction=null;navigate(b.dataset.nav)});document.querySelectorAll('[data-list-status]').forEach(b=>b.onclick=()=>{showArchivedCustomers=b.dataset.listStatus==='baja';filter='';render()});
 document.querySelectorAll('[data-client-status]').forEach(b=>b.onclick=()=>changeClientStatus(b.dataset.clientStatus,b.dataset.archived==='1'));
 document.querySelectorAll('[data-client]').forEach(b=>b.onclick=()=>{selected=b.dataset.client;stockHistoryProductId='';customerTab='stock';if(pendingAction&&!pendingAction.customerId)pendingAction.customerId=selected;navigate('cliente')});document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>{pendingAction=null;stockHistoryProductId='';customerTab=b.dataset.ctab;render()});document.querySelectorAll('[data-stock-direct]').forEach(b=>b.onclick=()=>{const pid=b.dataset.stockProduct,kind=b.dataset.stockDirect;if(!prod(pid)||clientArchived(selected))return;pendingAction={kind,customerId:selected,productId:pid,date:today()};customerTab='stock';render();$('activeMovementPanel')?.scrollIntoView({behavior:'smooth',block:'start'});});document.querySelectorAll('[data-stock-history]').forEach(b=>b.onclick=()=>{stockHistoryProductId=b.dataset.stockHistory;render();$('stockProductHistory')?.scrollIntoView({behavior:'smooth',block:'start'})});const closeStockHistory=$('closeStockHistory');if(closeStockHistory)closeStockHistory.onclick=()=>{stockHistoryProductId='';render()};document.querySelectorAll('[data-client-plan]').forEach(b=>b.onclick=()=>{pendingAction=null;customerTab='planes';render()});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{pendingAction={kind:b.dataset.add,customerId:selected};navigate('cliente');const panel=$('activeMovementPanel');if(panel)panel.scrollIntoView({behavior:'instant',block:'start'});});const cancelClientMovement=$('cancelClientMovement');if(cancelClientMovement)cancelClientMovement.onclick=()=>{pendingAction=null;render()};document.querySelectorAll('[data-export-client]').forEach(b=>b.onclick=()=>exportCustomer(b.dataset.exportClient));document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{$('command').value=b.dataset.example;showInterpret()});document.querySelectorAll('[data-viewdoc]').forEach(b=>b.onclick=()=>{let d=model.documents.find(x=>x.id===b.dataset.viewdoc);showModal(`<h2>${esc(d.name)}</h2><p class="muted">${esc(cName(d.customerId))}</p><img class="docimg" src="${d.img}"><p>${esc(d.notes)}</p>`) });
-document.querySelectorAll('[data-apply-line]').forEach(b=>b.onclick=()=>{let pl=findPlanLine(b.dataset.applyLine);if(pl){pendingAction={kind:'tratamiento',customerId:pl.plan.customerId,productId:pl.line.productId,planLineId:pl.line.id,plot:pl.line.plot||pl.plan.plot};selected=pl.plan.customerId;navigate('cliente')}});document.querySelectorAll('[data-trial-choose]').forEach(el=>el.onchange=e=>{const key=el.dataset.trialChoose;if(e.target.checked)trialCleaningSelection.add(key);else trialCleaningSelection.delete(key);const submit=$('trialApplyCleanup');if(submit)submit.disabled=!trialCleaningSelection.size;});const homeClean=$('homeCleanTrials');if(homeClean)homeClean.onclick=()=>{navigate('datos');document.querySelector('[data-trial-choose]')?.closest('.card')?.scrollIntoView({behavior:'smooth',block:'start'});};const clearTrial=$('trialClearSelection');if(clearTrial)clearTrial.onclick=()=>{trialCleaningSelection.clear();render()};const applyTrial=$('trialApplyCleanup');if(applyTrial)applyTrial.onclick=()=>applyTrialCleanup().catch(e=>t(e.message,'error'));document.querySelectorAll('[data-open-visit]').forEach(b=>b.onclick=()=>{openedVisitId=openedVisitId===b.dataset.openVisit?'':b.dataset.openVisit;render();});
+document.querySelectorAll('[data-apply-line]').forEach(b=>b.onclick=()=>{let pl=findPlanLine(b.dataset.applyLine);if(pl){pendingAction={kind:'tratamiento',customerId:pl.plan.customerId,productId:pl.line.productId,planLineId:pl.line.id,plot:pl.line.plot||pl.plan.plot};selected=pl.plan.customerId;navigate('cliente')}});document.querySelectorAll('[data-trial-choose]').forEach(el=>el.onchange=e=>{const key=el.dataset.trialChoose;if(e.target.checked)trialCleaningSelection.add(key);else trialCleaningSelection.delete(key);const submit=$('trialApplyCleanup');if(submit)submit.disabled=!trialCleaningSelection.size;});const homeClean=$('homeCleanTrials');if(homeClean)homeClean.onclick=()=>{navigate('datos');document.querySelector('[data-trial-choose]')?.closest('.card')?.scrollIntoView({behavior:'smooth',block:'start'});};const autoTrial=$('trialAutoSelect');if(autoTrial)autoTrial.onclick=selectTrialRecordsKeepingRealVisits;const clearTrial=$('trialClearSelection');if(clearTrial)clearTrial.onclick=()=>{trialCleaningSelection.clear();render()};const applyTrial=$('trialApplyCleanup');if(applyTrial)applyTrial.onclick=()=>applyTrialCleanup().catch(e=>t(e.message,'error'));document.querySelectorAll('[data-open-visit]').forEach(b=>b.onclick=()=>{openedVisitId=openedVisitId===b.dataset.openVisit?'':b.dataset.openVisit;render();});
 document.querySelectorAll('.visit-entry-form').forEach(f=>f.onsubmit=submitVisitEntry);
 document.querySelectorAll('[data-visit-entry-remove]').forEach(b=>b.onclick=()=>removeVisitEntry(b.dataset.visitEntryRemove).catch(e=>t(e.message,'error')));
 const visitClear=$('clearVisitEntry');if(visitClear)visitClear.onclick=()=>{const el=$('visitEntryText');if(el){el.value='';el.focus()}};
