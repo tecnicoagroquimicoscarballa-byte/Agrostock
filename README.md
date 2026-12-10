@@ -1,5 +1,21 @@
 # AgroStock — despliegue Carballa para cinco técnicos
 
+## Limpieza selectiva de pruebas — v122 (10 de diciembre de 2026)
+
+La app no dispone de una etiqueta histórica fiable que distinga automáticamente pruebas de trabajo real. **No se deben eliminar todos los registros por fecha ni reiniciar la cartera:** ya existen visitas reales.
+
+En **Datos y copias → Limpiar registros de prueba — selección segura** puedes revisar y marcar:
+- Operaciones de compra, aplicación, revisión y otras salidas (agrupadas por operación); también las asignaciones de lotes relacionadas.
+- Visitas antiguas de prueba.
+- Pedidos de prueba.
+
+Después de seleccionar, se solicita confirmación escrita **LIMPIAR PRUEBAS**, se descarga una copia completa con nombre único y se guardan marcas de retirada en `deletedRecords`. Esto conserva el original en el JSON bruto pero lo excluye de los listados, exportación habitual de movimientos, existencias, lotes y cálculos de stock. Las marcas se fusionan por ID a través de Google Drive para no recuperar las operaciones retiradas desde el otro dispositivo. Se arrastran asignaciones o regularizaciones que dependan de movimientos retirados y se notifica en la confirmación el número final de líneas afectadas.
+
+**Antes de usar:** actualizar todos los dispositivos del técnico a v122, descargar una copia y revisarla, seleccionar solo pruebas, y después sincronizar en ambos dispositivos. No se ha ejecutado ningún borrado remoto de datos reales por la publicación de la actualización.
+
+**Limitaciones:** No incluye limpieza selectiva de documentos, planes de abonado, alertas, clientes ni productos. No se ha realizado prueba E2E con Drive real; el usuario debe verificar saldos y lotes después. Dispositivos con versión anterior pueden mostrar movimientos retirados o realizar un reinicio incompatible. Los datos brutos retirados permanecen en la copia por trazabilidad: no es una eliminación definitiva de datos personales.
+
+
 ## Paso seguro a uso real — v120 (3 de diciembre de 2026)
 
 **No se ha borrado ni migrado automáticamente ningún dato de usuario.** Las visitas registradas previamente permanecen en la base local y en el Drive privado de su técnico cuando se sincronizan.
@@ -14,7 +30,7 @@
 **Limitaciones importantes:** el modo real es una protección en el código nuevo, no un control administrativo de servidor. Si un dispositivo sigue usando código antiguo, podría ofrecer los botones antiguos de reinicio: actualizarlo antes de seguir. Las eliminaciones individuales son retiradas lógicas, no borrado irreversible. Una limpieza selectiva compleja de movimientos históricos o lotes de prueba sigue requiriendo revisión manual y copias de seguridad.
 
 
-**Versión de código: v120 (3 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=120
+**Versión de código: v122 (10 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=122
 
 ## Arquitectura
 
