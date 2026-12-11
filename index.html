@@ -18,10 +18,10 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='129', APP_RELEASE_DATE='10/12/2026';
+const APP_RELEASE='130', APP_RELEASE_DATE='11/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
-let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],visitEntries:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
+let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],visitEntries:[],visitStatuses:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
 let screen='inicio',selected='',customerTab='stock',filter='',db=null, pendingAction=null, voiceOn=false,stockHistoryProductId='';
 // Autorización Google Drive de prueba: token exclusivamente en memoria, nunca en IndexedDB o exportaciones.
 let driveTokenClient=null, driveAccessToken=null, driveTokenExpires=0, driveStatus='No conectado';
@@ -209,7 +209,7 @@ function masterPanel(){
   <p class="small muted">Necesita permiso adicional «Archivos de Drive creados o abiertos con la aplicación». Los cambios se incorporan por ID y código. Los productos con movimientos existentes no se sobrescriben. Cuando la conexión maestra está autorizada, se consultan novedades tras la sincronización con el Drive del técnico. El intercambio directo de fichas de agricultores es una función separada todavía pendiente.</p></div>`;
 }
 
-const SYNC_NAME='agrostock-sync-v1.json',SYNC_KEYS=['customers','products','movements','documents','plans','visits','visitEntries','orders','alerts','deletedRecords','clientStatuses','productStatuses','productSelections','customerDirectory','productMappings'];
+const SYNC_NAME='agrostock-sync-v1.json',SYNC_KEYS=['customers','products','movements','documents','plans','visits','visitEntries','visitStatuses','orders','alerts','deletedRecords','clientStatuses','productStatuses','productSelections','customerDirectory','productMappings'];
 let syncBusy=false,syncMessage='Todavía no se ha sincronizado en esta sesión.',autoSyncTimer=null,autoSyncPending=false,autoSyncLastSuccess='',pendingAppRelease=0;
 const SYNC_DIRTY_KEY='agrostock-pending-upload-v1';
 let syncDirty=false;
@@ -591,7 +591,7 @@ function backup(){
  download(JSON.stringify(model),filename);
  t('Copia de seguridad descargada: '+filename);
 }
-function ensure(x){if(!x||!Array.isArray(x.customers)||!Array.isArray(x.products)||!Array.isArray(x.movements)||!Array.isArray(x.documents))throw Error('Archivo de datos no válido');if(!Array.isArray(x.plans))x.plans=[];if(!Array.isArray(x.visits))x.visits=[];if(!Array.isArray(x.visitEntries))x.visitEntries=[];if(!Array.isArray(x.orders))x.orders=[];if(!Array.isArray(x.alerts))x.alerts=[];if(!Array.isArray(x.deletedRecords))x.deletedRecords=[];if(!Array.isArray(x.clientStatuses))x.clientStatuses=[];if(!Array.isArray(x.productStatuses))x.productStatuses=[];if(!Array.isArray(x.productSelections))x.productSelections=[];if(!Array.isArray(x.customerDirectory))x.customerDirectory=[];if(!Array.isArray(x.productMappings))x.productMappings=[];if(!Array.isArray(x.pendingChanges))x.pendingChanges=[];for(let p of x.products)if(!p.category)p.category='fitosanitario';}
+function ensure(x){if(!x||!Array.isArray(x.customers)||!Array.isArray(x.products)||!Array.isArray(x.movements)||!Array.isArray(x.documents))throw Error('Archivo de datos no válido');if(!Array.isArray(x.plans))x.plans=[];if(!Array.isArray(x.visits))x.visits=[];if(!Array.isArray(x.visitEntries))x.visitEntries=[];if(!Array.isArray(x.visitStatuses))x.visitStatuses=[];if(!Array.isArray(x.orders))x.orders=[];if(!Array.isArray(x.alerts))x.alerts=[];if(!Array.isArray(x.deletedRecords))x.deletedRecords=[];if(!Array.isArray(x.clientStatuses))x.clientStatuses=[];if(!Array.isArray(x.productStatuses))x.productStatuses=[];if(!Array.isArray(x.productSelections))x.productSelections=[];if(!Array.isArray(x.customerDirectory))x.customerDirectory=[];if(!Array.isArray(x.productMappings))x.productMappings=[];if(!Array.isArray(x.pendingChanges))x.pendingChanges=[];for(let p of x.products)if(!p.category)p.category='fitosanitario';}
 let showArchivedCustomers=false;
 function latestClientStatus(cid,data=model){
 const states=(data.clientStatuses||[]).filter(x=>x.customerId===cid).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||''))||String(b.id).localeCompare(String(a.id)));
@@ -850,7 +850,7 @@ field.value=selectedLabel();updateClear();
 document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)){close();field.value=selectedLabel();updateClear();}});
 }
 }
-function render(){let items=[['inicio','🏠 Inicio'],['clientes','👥 Clientes'],['productos','📦 Productos'],['datos','⚙️ Datos y copias']];$('nav').innerHTML=items.map(([s,n])=>`<button class="${screen===s||(s==='clientes'&&screen==='cliente')?'active':''}" data-nav="${s}">${n}</button>`).join('');$('app').innerHTML=({inicio:home,clientes:customersScreen,cliente:detail,productos:productsScreen,movimientos:movementScreen,comandos:commandScreen,documentos:documentsScreen,planes:plansScreen,visitas:visitsScreen,pedidos:ordersScreen,alertas:alertsScreen,datos:dataScreen})[screen]();wire();installQuickSearch();}
+function render(){let items=[['inicio','🏠 Inicio'],['visitas','📝 Visitas'],['clientes','👥 Clientes'],['productos','📦 Productos'],['datos','⚙️ Datos y copias']];$('nav').innerHTML=items.map(([s,n])=>`<button class="${screen===s||(s==='clientes'&&screen==='cliente')?'active':''}" data-nav="${s}">${n}</button>`).join('');$('app').innerHTML=({inicio:home,clientes:customersScreen,cliente:detail,productos:productsScreen,movimientos:movementScreen,comandos:commandScreen,documentos:documentsScreen,planes:plansScreen,visitas:visitsScreen,pedidos:ordersScreen,alertas:alertsScreen,datos:dataScreen})[screen]();wire();installQuickSearch();}
 function home(){
  return `<div class="hero"><h1>Gestión de clientes</h1><p class="muted">AgroStock · Agroquímicos Carballa</p><div class="actions"><button type="button" class="btn" data-nav="clientes">Clientes</button><button type="button" class="btn alt" data-nav="productos">Productos</button><button type="button" class="btn alt" data-nav="visitas">Nueva visita</button><button type="button" class="btn alt" data-nav="pedidos">Nuevo pedido</button></div></div>
  <details class="card" style="margin-top:15px"><summary style="cursor:pointer;font-weight:700">🎤 Entrada rápida por voz o texto</summary><div style="margin-top:12px">${quickEntryUI()}</div></details>
@@ -1803,7 +1803,7 @@ function exportCustomer(cid){
  const obj={type:'AgroStockClient',schema:2,version:VERSION,exported:stamp(),sourceTechnician:model.tech,customer:c,
   products:model.products.filter(x=>ids.has(x.id)),movements:moves,
   documents:model.documents.filter(x=>x.customerId===cid),plans:clientPlans,
-  visits:model.visits.filter(x=>x.customerId===cid&&!recordRemoved('visits',x.id)),visitEntries:(model.visitEntries||[]).filter(x=>x.customerId===cid&&!recordRemoved('visitEntries',x.id)&&model.visits.some(v=>v.id===x.visitId&&!recordRemoved('visits',v.id))),orders:model.orders.filter(x=>x.customerId===cid&&!recordRemoved('orders',x.id)),
+  visits:model.visits.filter(x=>x.customerId===cid&&!recordRemoved('visits',x.id)),visitEntries:(model.visitEntries||[]).filter(x=>x.customerId===cid&&!recordRemoved('visitEntries',x.id)&&model.visits.some(v=>v.id===x.visitId&&!recordRemoved('visits',v.id))),visitStatuses:(model.visitStatuses||[]).filter(x=>x.customerId===cid),orders:model.orders.filter(x=>x.customerId===cid&&!recordRemoved('orders',x.id)),
   alerts:model.alerts.filter(x=>x.customerId===cid)};
  download(JSON.stringify(obj),`AgroStock_cliente_${c.name.replace(/[^\\wÀ-ÿ-]+/g,'_')}.json`);
  t('Ficha exportada: contiene el historial completo, se importarán solo las novedades');
@@ -1819,8 +1819,8 @@ function stableClientRecord(x){
 function prepareSharedClientImport(obj,local){
  if(!obj||obj.type!=='AgroStockClient'||!obj.customer||!obj.customer.id||!Array.isArray(obj.movements)||!Array.isArray(obj.products)||!Array.isArray(obj.documents))throw Error('No es una ficha válida de AgroStock');
  const cid=obj.customer.id;
- const result={...local,customers:[...local.customers],products:[...local.products],movements:[...local.movements],documents:[...local.documents],plans:[...local.plans],visits:[...local.visits],visitEntries:[...(local.visitEntries||[])],orders:[...local.orders],alerts:[...local.alerts]};
- const counts={customers:0,products:0,movements:0,documents:0,plans:0,visits:0,visitEntries:0,orders:0,alerts:0,planLines:0};
+ const result={...local,customers:[...local.customers],products:[...local.products],movements:[...local.movements],documents:[...local.documents],plans:[...local.plans],visits:[...local.visits],visitEntries:[...(local.visitEntries||[])],visitStatuses:[...(local.visitStatuses||[])],orders:[...local.orders],alerts:[...local.alerts]};
+ const counts={customers:0,products:0,movements:0,documents:0,plans:0,visits:0,visitEntries:0,visitStatuses:0,orders:0,alerts:0,planLines:0};
  const conflicts=[];
  const original=result.customers.find(x=>x.id===cid);
  const sameName=result.customers.find(x=>x.id!==cid&&String(x.name||'').trim().toLowerCase()===String(obj.customer.name||'').trim().toLowerCase());
@@ -1854,6 +1854,7 @@ function prepareSharedClientImport(obj,local){
  addRecords('documents',obj.documents);
  addRecords('visits',obj.visits||[]);
  addRecords('visitEntries',obj.visitEntries||[]);
+ addRecords('visitStatuses',obj.visitStatuses||[]);
  addRecords('orders',obj.orders||[]);
  addRecords('alerts',obj.alerts||[]);
  const planMap=new Map(result.plans.map(pl=>[pl.id,pl])),seenPlans=new Set();
@@ -2181,6 +2182,25 @@ async function enableProductionMode(){
 }
 
 let openedVisitId='';
+let visitFilter='';
+
+// Las actualizaciones del estado se guardan como eventos independientes, para
+// evitar conflictos por editar la misma visita en dos dispositivos.
+function visitState(v,data=model){
+ const statuses=(data.visitStatuses||[]).filter(x=>x.visitId===v.id)
+  .sort((a,b)=>String(b.at||'').localeCompare(String(a.at||''))||String(b.id).localeCompare(String(a.id)));
+ return statuses[0]?.status||(v.status==='en_curso'?'en_curso':'finalizada');
+}
+async function setVisitState(visitId,status){
+ if(syncBusy)return t('Espera a finalizar la sincronización.','error');
+ const v=model.visits.find(x=>x.id===visitId&&!recordRemoved('visits',x.id));
+ if(!v||!['en_curso','finalizada'].includes(status))return;
+ if(visitState(v)===status)return;
+ model.visitStatuses.push({id:id(),visitId,customerId:v.customerId,status,at:stamp(),technician:model.tech});
+ try{await save()}catch(e){model.visitStatuses.pop();return t('No se pudo cambiar el estado de la visita','error')}
+ render();t(status==='finalizada'?'Visita finalizada':'Visita reabierta');
+}
+
 function visitEntriesFor(vid){return (model.visitEntries||[]).filter(x=>x.visitId===vid&&!recordRemoved('visitEntries',x.id)).sort((a,b)=>String(a.created||'').localeCompare(String(b.created||'')));}
 function visitDetailsHTML(v){
  let html='';
@@ -2194,21 +2214,37 @@ function visitDetailsHTML(v){
  html+='<form class="stack visit-entry-form" data-visit-id="'+esc(v.id)+'"><h3>Añadir a esta visita</h3><div class="field"><label>Nueva nota</label><textarea id="visitEntryText" name="entryText" rows="3" placeholder="Observaciones, incidencias, recomendaciones..."></textarea></div><div class="actions"><button type="button" class="btn alt" data-dictate="visitEntryText">🎤 Dictar</button><button type="button" class="btn alt" id="clearVisitEntry">✕ Borrar texto</button></div><div class="field"><label>Foto (opcional)</label><input name="entryImage" type="file" accept="image/*" capture="environment"></div><button class="btn" type="submit">Guardar elemento</button></form>';
  return html;
 }
-function visitsList(cid=''){
- const arr=model.visits.filter(v=>(!cid||v.customerId===cid)&&!recordRemoved('visits',v.id)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.created||'').localeCompare(String(a.created||'')));
- if(!arr.length)return '<div class="empty">Sin visitas registradas.</div>';
+function visitsList(cid='',state=''){
+ let arr=model.visits.filter(v=>(!cid||v.customerId===cid)&&!recordRemoved('visits',v.id)&&(!state||visitState(v)===state));
+ if(visitFilter.trim()&&!cid){
+  const q=norm(visitFilter);
+  arr=arr.filter(v=>norm([cName(v.customerId),v.plot,v.date,v.notes].join(' ')).includes(q));
+ }
+ arr.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.created||'').localeCompare(String(a.created||'')));
+ if(!arr.length)return '<p class="muted small">No hay visitas en este apartado.</p>';
  return arr.map(v=>{
-  let out='<div class="filetile" style="margin:8px 0"><div class="row between"><b>'+esc(cName(v.customerId))+'</b><span class="muted">'+esc(v.date)+'</span></div><div class="small muted">'+esc(v.plot||'Sin parcela')+' · '+esc(v.technician||'')+' · '+(visitEntriesFor(v.id).length+(v.notes?1:0))+' elementos</div><div class="actions"><button type="button" class="btn" data-open-visit="'+esc(v.id)+'">'+(openedVisitId===v.id?'Cerrar visita':'Abrir visita / añadir notas y fotos')+'</button><button type="button" class="btn alt" data-remove-visit="'+esc(v.id)+'">Eliminar esta visita</button></div>';
-  if(openedVisitId===v.id)out+=visitDetailsHTML(v);
+  const status=visitState(v);
+  let out='<div class="filetile" style="margin:8px 0"><div class="row between"><b>'+esc(cName(v.customerId))+'</b><span class="muted">'+esc(v.date)+'</span></div><div class="small muted">'+esc(v.plot||'Sin parcela')+' · '+esc(v.technician||'')+' · '+(visitEntriesFor(v.id).length+(v.notes?1:0))+' elementos · '+(status==='en_curso'?'En curso':'Finalizada')+'</div><div class="actions"><button type="button" class="btn" data-open-visit="'+esc(v.id)+'">'+(openedVisitId===v.id?'Cerrar cuaderno':'Abrir cuaderno')+'</button><button type="button" class="btn alt" data-visit-status="'+esc(v.id)+'" data-status="'+(status==='en_curso'?'finalizada':'en_curso')+'">'+(status==='en_curso'?'Finalizar visita':'Reabrir visita')+'</button></div>';
+  if(openedVisitId===v.id){
+   out+=visitDetailsHTML(v);
+   out+='<div class="actions"><button type="button" class="btn alt" data-remove-visit="'+esc(v.id)+'">Eliminar visita</button></div>';
+  }
   return out+'</div>';
  }).join('');
 }
-function visitsScreen(){return head('Cuaderno de visitas','Cada visita agrupa notas, dictados y fotos en una sola ficha.')+'<div class="grid"><div class="half card"><h2>Nueva visita</h2><form id="createVisit" class="stack">'+select('Productor *','customer',customerOptions(selected))+input('Fecha','date','date',today(),'required')+input('Parcela / recinto','plot')+'<div class="field"><label>Primera anotación (opcional)</label><textarea id="visitNotes" name="notes"></textarea></div><div class="actions"><button class="btn alt" type="button" data-dictate="visitNotes">🎤 Dictar</button><button class="btn" type="submit">Crear visita y abrir</button></div></form></div><div class="half card"><h2>Historial de visitas ('+model.visits.filter(v=>!recordRemoved('visits',v.id)).length+')</h2>'+visitsList()+'</div></div>'}
+function visitsScreen(){
+ const current=model.visits.filter(v=>!recordRemoved('visits',v.id)&&visitState(v)==='en_curso').length;
+ const finished=model.visits.filter(v=>!recordRemoved('visits',v.id)&&visitState(v)==='finalizada').length;
+ return head('Cuaderno de visitas','Una visita reúne todas tus notas, dictados y fotos.')+
+ '<div class="stack"><div class="card"><h2>＋ Nueva visita</h2><form id="createVisit" class="stack">'+select('Productor *','customer',customerOptions(selected))+input('Fecha','date','date',today(),'required')+input('Parcela / recinto','plot')+'<div class="field"><label>Primera anotación (opcional)</label><div class="row between"><span class="muted small">También puedes añadirla después.</span><button type="button" class="btn alt" id="clearVisitNotes">✕ Borrar</button></div><textarea id="visitNotes" name="notes" placeholder="Observaciones de campo..."></textarea></div><div class="actions"><button class="btn alt" type="button" data-dictate="visitNotes">🎤 Dictar</button><button class="btn" type="submit">Crear visita y abrir cuaderno</button></div></form></div>'+
+ '<div class="card"><h2>Visitas en curso ('+current+')</h2>'+visitsList('','en_curso')+'</div>'+
+ '<div class="card"><h2>Buscar visitas anteriores ('+finished+')</h2><div class="field"><label for="visitSearch">Buscar por agricultor, fecha o parcela</label><input id="visitSearch" type="search" value="'+esc(visitFilter)+'" placeholder="Escribe nombre, fecha o parcela"></div>'+visitsList('','finalizada')+'</div></div>';
+}
 async function submitVisit(e){
  e.preventDefault();if(syncBusy)return t('Finaliza primero la sincronización','error');
  const f=new FormData(e.target),cid=f.get('customer'),notes=orderDigits(String(f.get('notes')||'').trim());
  if(!cust(cid))return t('Selecciona el productor','error');
- const visit={id:id(),customerId:cid,date:f.get('date')||today(),plot:String(f.get('plot')||''),notes,created:stamp(),technician:model.tech};
+ const visit={id:id(),customerId:cid,date:f.get('date')||today(),plot:String(f.get('plot')||''),notes,status:'en_curso',created:stamp(),technician:model.tech};
  model.visits.push(visit);
  try{await save()}catch(err){model.visits.pop();return t('No se pudo guardar la visita','error')}
  selected=cid;openedVisitId=visit.id;render();t('Visita creada. Sigue añadiendo elementos.');
