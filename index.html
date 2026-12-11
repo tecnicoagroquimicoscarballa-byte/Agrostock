@@ -18,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 'use strict';
-const APP_RELEASE='131', APP_RELEASE_DATE='11/12/2026';
+const APP_RELEASE='132', APP_RELEASE_DATE='11/12/2026';
 const VERSION=3, GOOGLE_OAUTH_CLIENT_ID='708665310867-i4kvrt02fpmqhac0pfipnhi7f899a625.apps.googleusercontent.com', DBNAME='AgroStockLocal_v1', STORE='database';
 const U=['kg','g','L','cm³','ud.'];
 let model={version:VERSION,tech:'Técnico 1',customers:[],products:[],movements:[],documents:[],plans:[],visits:[],visitEntries:[],visitStatuses:[],orders:[],alerts:[],deletedRecords:[],clientStatuses:[],productStatuses:[],productSelections:[],customerDirectory:[],productMappings:[],updated:''};
@@ -852,7 +852,7 @@ document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)){close()
 }
 function render(){let items=[['inicio','🏠 Inicio'],['visitas','📝 Visitas'],['clientes','👥 Clientes'],['productos','📦 Productos'],['datos','⚙️ Datos y copias']];$('nav').innerHTML=items.map(([s,n])=>`<button class="${screen===s||(s==='clientes'&&screen==='cliente')?'active':''}" data-nav="${s}">${n}</button>`).join('');$('app').innerHTML=({inicio:home,clientes:customersScreen,cliente:detail,productos:productsScreen,movimientos:movementScreen,comandos:commandScreen,documentos:documentsScreen,planes:plansScreen,visitas:visitsScreen,pedidos:ordersScreen,alertas:alertsScreen,datos:dataScreen})[screen]();wire();installQuickSearch();}
 function home(){
- return `<div class="hero"><h1>Gestión de clientes</h1><p class="muted">AgroStock · Agroquímicos Carballa</p><div class="actions"><button type="button" class="btn" data-nav="clientes">Clientes</button><button type="button" class="btn alt" data-nav="productos">Productos</button><button type="button" class="btn alt" data-nav="visitas">Nueva visita</button><button type="button" class="btn alt" data-nav="pedidos">Nuevo pedido</button></div></div>
+ return `<div class="actions" style="margin:10px 0 15px"><button type="button" class="btn" data-nav="visitas">＋ Nueva visita</button><button type="button" class="btn alt" data-nav="pedidos">＋ Nuevo pedido</button></div>
  <details class="card" style="margin-top:15px"><summary style="cursor:pointer;font-weight:700">🎤 Entrada rápida por voz o texto</summary><div style="margin-top:12px">${quickEntryUI()}</div></details>
  ${activeMovements().length?`<div class="card" style="margin-top:15px"><h2>Últimos movimientos</h2>${movementTable(activeMovements().slice().reverse().slice(0,5),true)}</div>`:""}`;
 }
@@ -2263,7 +2263,7 @@ async function submitVisit(e){
  const visit={id:id(),customerId:cid,date:f.get('date')||today(),plot:String(f.get('plot')||''),notes,status:'en_curso',created:stamp(),technician:model.tech};
  model.visits.push(visit);
  try{await save()}catch(err){model.visits.pop();return t('No se pudo guardar la visita','error')}
- selected=cid;openedVisitId=visit.id;render();t('Visita creada. Sigue añadiendo elementos.');
+ selected=cid;openedVisitId=visit.id;render();$('visitEntryText')?.focus();t('Visita creada. Sigue añadiendo elementos.');
 }
 async function submitVisitEntry(e){
  e.preventDefault();if(syncBusy)return t('Finaliza la sincronización','error');
