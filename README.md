@@ -1,5 +1,16 @@
 # AgroStock — despliegue Carballa para cinco técnicos
 
+## Navegación simplificada — v132 (11 de diciembre de 2026)
+
+- **Barra principal**: Inicio → **Visitas** → Clientes → Productos → Datos y copias.
+- **Inicio**: ya no muestra un segundo título «Gestión de clientes» ni los accesos redundantes a Clientes y Productos. Conserva **Nueva visita**, **Nuevo pedido**, entrada rápida plegable y últimos movimientos cuando existan.
+- **Pestaña Visitas**, en este orden: **Nueva visita** (formulario primero), **Visitas en curso**, **Buscar visitas anteriores** por agricultor, fecha o parcela. Al crear una visita se abre directamente su cuaderno para añadir notas dictadas/escritas y fotografías. Se permite **Finalizar** y **Reabrir** una visita sin duplicarla. Las visitas anteriores sin estado se muestran como finalizadas, conservando todos sus datos.
+- Los cambios de estado de una visita se guardan en `visitStatuses`, **eventos independientes por ID**, para permitir la sincronización entre los dispositivos del técnico sin alterar la visita original. También se incluyen en la exportación e importación de fichas de clientes.
+- **Ficha de agricultor**: solo una fila de pestañas principales **Existencias · Historial · Aplicaciones · Visitas · Más**. Se elimina la fila inicial de accesos duplicados. Dentro de **Existencias** queda «Registrar movimiento» (que permite seleccionar compra, aplicación, revisión o salida) y la consulta de existencias por producto. En **Visitas** se puede crear otra visita para ese agricultor. En **Más** se organizan Plan de abonado, Pedidos, Documentos, Alertas y opciones de compartir/archivar.
+- No se cambia el modelo de cálculo de existencias, FIFO, asignación de lotes, sincronización habitual ni se borran registros al publicar esta versión.
+- Comprobadas sintaxis de JavaScript y pruebas unitarias simuladas de estado de visitas y ficha de cliente; **pendiente verificar flujo completo en móvil/tablet y con Google Drive real**.
+
+
 ## Simplificación y comienzo desde cero — v129 (10 de diciembre de 2026)
 
 - **Inicio**: enlaces a Clientes, Productos, Visitas y Pedidos; formulario de voz/texto plegable y últimos movimientos (solo cuando existan), sin contadores de prueba ni alertas superpuestas.
@@ -53,7 +64,7 @@ Después de seleccionar, se solicita confirmación escrita **LIMPIAR PRUEBAS**, 
 **Limitaciones importantes:** el modo real es una protección en el código nuevo, no un control administrativo de servidor. Si un dispositivo sigue usando código antiguo, podría ofrecer los botones antiguos de reinicio: actualizarlo antes de seguir. Las eliminaciones individuales son retiradas lógicas, no borrado irreversible. Una limpieza selectiva compleja de movimientos históricos o lotes de prueba sigue requiriendo revisión manual y copias de seguridad.
 
 
-**Versión de código: v129 (10 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=129
+**Versión de código: v132 (11 de diciembre de 2026).** PWA en https://tecnicoagroquimicoscarballa-byte.github.io/Agrostock/?actualizar=132
 
 ## Arquitectura
 
